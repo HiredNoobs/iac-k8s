@@ -28,6 +28,7 @@ datasources:
     url: https://victoriametrics.monitoring.svc:8428
     isDefault: true
     jsonData:
+      timeInterval: 30s
       pdcInjected: false
       tlsAuthWithCACert: true
     secureJsonData:
