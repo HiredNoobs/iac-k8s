@@ -19,3 +19,4 @@ spec:
       toPorts:
         - ports:
             - port: http-metrics
+              protocol: TCP
