@@ -1,5 +1,7 @@
 global:
-  scrape_interval: 15s
+  # Grafana's timeInterval and minimum refresh match it (grafana/config/datasources.yml,
+  # grafana/statefulset.yaml).
+  scrape_interval: 30s
   scrape_timeout: 10s
 
 scrape_configs:
