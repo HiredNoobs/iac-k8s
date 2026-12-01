@@ -1,0 +1,792 @@
+{
+  "uid": "network-policies",
+  "title": "Network policies",
+  "description": "Traffic Cilium drops, or would drop under audit mode: the flows Hubble exports (verdict DROPPED or AUDIT, infrastructure/controllers/cilium/release.yaml), parsed by Vector as hubble.flow.",
+  "tags": [
+    "security"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "namespace",
+        "label": "Namespace (regex)",
+        "query": ".*",
+        "current": {
+          "text": ".*",
+          "value": ".*"
+        },
+        "hide": 0,
+        "description": "Either side's namespace, e.g. monitoring. .* is every flow, those with a side outside any pod included."
+      },
+      {
+        "type": "custom",
+        "name": "verdict",
+        "label": "Verdict",
+        "query": "audit,dropped",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "audit",
+            "value": "audit",
+            "selected": false
+          },
+          {
+            "text": "dropped",
+            "value": "dropped",
+            "selected": false
+          }
+        ],
+        "hide": 0,
+        "description": "audit: a policy would have dropped it, audit mode let it through. dropped: Cilium dropped it."
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Security",
+      "type": "dashboards",
+      "tags": [
+        "security"
+      ],
+      "asDropdown": false
+    }
+  ],
+  "id": null,
+  "panels": [
+    {
+      "type": "row",
+      "title": "Flows",
+      "id": 1,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Audited",
+      "id": 2,
+      "description": "Flows a policy would drop, let through because Cilium runs in audit mode (policyAuditMode). Each is traffic that enforcing would cut: allow it in a policy, or accept it.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "stats",
+          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") event.action:=audit | count() as flows"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Dropped by a policy",
+      "id": 3,
+      "description": "Flows a network policy dropped (POLICY_DENIED; POLICY_DENY for a deny rule): connections the policies don't allow. NetworkPolicyDenied alerts on them.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "stats",
+          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") event.action:=dropped event.reason:in(POLICY_DENIED, POLICY_DENY) | count() as flows"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Other drops",
+      "id": 4,
+      "description": "Drops that weren't a policy's: the datapath's (a full connection tracking table, no route, a malformed packet). Pods' IPv6 multicast (UNSUPPORTED_L3_PROTOCOL) isn't exported.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "stats",
+          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") event.action:=dropped -event.reason:in(POLICY_DENIED, POLICY_DENY) | count() as flows"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Sources and destinations",
+      "id": 5,
+      "description": "Distinct source, destination and port combinations in the flows. The table below splits each by verdict and protocol.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "stats",
+          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") | format \"<Source.Namespace>/<Source.Workload.Name>\" as source | format if (Source.Entities:*) \"<Source.Entities>\" as source | format \"<Destination.Namespace>/<Destination.Workload.Name>\" as destination | format if (Destination.Entities:*) \"<Destination.Entities>\" as destination | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at source | replace (\"\\\",\\\"\", \", \") at source | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at destination | replace (\"\\\",\\\"\", \", \") at destination | count_uniq(source, destination, destination.port) as pairs"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Flows by verdict",
+      "id": 6,
+      "description": "Audited and dropped flows over time.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "{event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") | stats by (event.action) count() as flows",
+          "legendFormat": "{{event.action}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Drops by reason",
+      "id": 7,
+      "description": "Why Cilium dropped them: POLICY_DENIED is a network policy, the rest the datapath.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "{event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") event.action:=dropped | stats by (event.reason) count() as flows",
+          "legendFormat": "{{event.reason}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Sources and destinations",
+      "id": 8,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Flows by source and destination",
+      "id": 9,
+      "description": "One row per source, destination and port, most flows first. In audit mode these are the gaps to close before enforcing: allow the traffic in the destination's policy, or accept it. A side that isn't a pod shows Cilium's entity for it: world (outside the cluster), host or remote-node (a node, its own or another; kube-apiserver's calls to webhooks arrive as remote-node), kube-apiserver.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") | format \"<Source.Namespace>/<Source.Workload.Name>\" as source | format if (Source.Entities:*) \"<Source.Entities>\" as source | format \"<Destination.Namespace>/<Destination.Workload.Name>\" as destination | format if (Destination.Entities:*) \"<Destination.Entities>\" as destination | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at source | replace (\"\\\",\\\"\", \", \") at source | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at destination | replace (\"\\\",\\\"\", \", \") at destination | copy event.action as verdict, destination.port as port, network.transport as transport | stats by (verdict, source, destination, port, transport) count() as flows, max(_time) as _time | sort by (flows desc) | limit 100"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "port",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "flows",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "id": true,
+              "labels": true,
+              "streams": true,
+              "streamId": true
+            },
+            "indexByName": {
+              "verdict": 0,
+              "source": 1,
+              "destination": 2,
+              "port": 3,
+              "transport": 4,
+              "flows": 5,
+              "Time": 6
+            },
+            "renameByName": {
+              "verdict": "Verdict",
+              "source": "Source",
+              "destination": "Destination",
+              "port": "Port",
+              "transport": "Protocol",
+              "flows": "Flows",
+              "Time": "Last seen"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Flows",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "None"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "Drops that weren't a policy's",
+      "id": 10,
+      "description": "Datapath drops by reason, node, and where in Cilium's datapath (its BPF source file). Most of them on one node points at that node's agent.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") event.action:=dropped -event.reason:in(POLICY_DENIED, POLICY_DENY) | copy event.reason as reason, host.hostname as node, Flow.file.name as file | stats by (reason, node, file) count() as drops, max(_time) as _time | sort by (drops desc) | limit 50"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "drops",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "id": true,
+              "labels": true,
+              "streams": true,
+              "streamId": true
+            },
+            "indexByName": {
+              "reason": 0,
+              "node": 1,
+              "file": 2,
+              "drops": 3,
+              "Time": 4
+            },
+            "renameByName": {
+              "reason": "Reason",
+              "node": "Node",
+              "file": "Datapath file",
+              "drops": "Drops",
+              "Time": "Last seen"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Drops",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "None"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Flows by node",
+      "id": 11,
+      "description": "Flows by the node whose Cilium agent reported them: where the traffic was dropped or audited.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "{event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") | stats by (host.hostname) count() as flows",
+          "legendFormat": "{{host.hostname}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Lines",
+      "id": 12,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      },
+      "panels": []
+    },
+    {
+      "type": "logs",
+      "title": "Flows",
+      "id": 13,
+      "description": "The latest flows, newest first: <verdict> <source> -> <destination>: <summary> (<reason>).",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "{event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\")",
+          "maxLines": 500
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": false
+      }
+    }
+  ]
+}

@@ -97,9 +97,11 @@ configMapGenerator:
       - dashboards/Proxmox/proxmox.json
     options:
       disableNameSuffixHash: true
-  # Network: ours, the router's DNS queries and firewall drops (its syslog in VictoriaLogs).
+  # Network: ours, the router's DNS queries and firewall drops (its syslog in VictoriaLogs), and
+  # the flows Cilium's network policies drop or audit (Hubble's, in VictoriaLogs).
   - name: grafana-dashboards-network
     files:
+      - dashboards/Network/network-policies.json
       - dashboards/Network/network.json
     options:
       disableNameSuffixHash: true

@@ -14,6 +14,7 @@ configMapGenerator:
   - name: vmalert-logs-rules
     files:
       - rules/authelia.yml
+      - rules/cilium.yml
       - rules/envoy.yml
       - rules/falco.yml
       - rules/journald.yml

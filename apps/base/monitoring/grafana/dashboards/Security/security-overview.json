@@ -2487,6 +2487,197 @@
           "show": false
         }
       }
+    },
+    {
+      "type": "row",
+      "title": "Network policies (Cilium)",
+      "id": 35,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 99
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Policy drops and audits",
+      "id": 36,
+      "description": "Flows a network policy dropped, or would drop under audit mode (audit). More on the Network policies dashboard.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 100
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "{event.dataset=\"hubble.flow\"} (event.action:=audit or event.reason:in(POLICY_DENIED, POLICY_DENY)) | stats by (event.action) count() as flows",
+          "legendFormat": "{{event.action}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [
+        {
+          "title": "Network policies",
+          "url": "/d/network-policies"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Denied sources and destinations",
+      "id": 37,
+      "description": "Each source, destination and port a policy dropped or audited, most flows first. A side that isn't a pod shows Cilium's entity for it: world (outside the cluster), host or remote-node (a node, its own or another; kube-apiserver's calls to webhooks arrive as remote-node), kube-apiserver.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 100
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} (event.action:=audit or event.reason:in(POLICY_DENIED, POLICY_DENY)) | format \"<Source.Namespace>/<Source.Workload.Name>\" as source | format if (Source.Entities:*) \"<Source.Entities>\" as source | format \"<Destination.Namespace>/<Destination.Workload.Name>\" as destination | format if (Destination.Entities:*) \"<Destination.Entities>\" as destination | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at source | replace (\"\\\",\\\"\", \", \") at source | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at destination | replace (\"\\\",\\\"\", \", \") at destination | copy event.action as verdict, destination.port as port, network.transport as transport | stats by (verdict, source, destination, port, transport) count() as flows, max(_time) as _time | sort by (flows desc) | limit 20"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "port",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "flows",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "id": true,
+              "labels": true,
+              "streams": true,
+              "streamId": true
+            },
+            "indexByName": {
+              "verdict": 0,
+              "source": 1,
+              "destination": 2,
+              "port": 3,
+              "transport": 4,
+              "flows": 5,
+              "Time": 6
+            },
+            "renameByName": {
+              "verdict": "Verdict",
+              "source": "Source",
+              "destination": "Destination",
+              "port": "Port",
+              "transport": "Protocol",
+              "flows": "Flows",
+              "Time": "Last seen"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Flows",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "None"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "links": [
+        {
+          "title": "Network policies",
+          "url": "/d/network-policies"
+        }
+      ]
     }
   ],
   "id": null
