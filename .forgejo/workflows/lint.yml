@@ -17,8 +17,8 @@ env:
   # The Flux CRDs' schemas, same version as gotk-components.yaml and FLUX_VERSION in tools-bin's
   # context-setup.
   # renovate: datasource=github-releases depName=fluxcd/flux2 extractVersion=^v(?<version>.+)$
-  FLUX_VERSION: "2.10.0"
-  FLUX_CRD_SCHEMAS_SHA256: "a1d64309d0965ef681f161ce2d28a1a58aa78239d6f5e94ea6e556b5674cfefb"
+  FLUX_VERSION: "2.10.1"
+  FLUX_CRD_SCHEMAS_SHA256: "20db90059f94d434169de279e3ad1cd3a4378c688ee2c2260f2ec3d7cab1cbe5"
   # Kubernetes' schemas at a fixed commit (kubeconform's default follows master). By hand, with
   # kubernetes_version in iac-homelab.
   KUBERNETES_VERSION: "1.37.2"
