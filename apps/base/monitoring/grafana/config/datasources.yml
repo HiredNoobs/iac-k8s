@@ -28,7 +28,6 @@ datasources:
     url: https://victoriametrics.monitoring.svc:8428
     isDefault: true
     jsonData:
-      # vmagent's scrape_interval: the shortest $__interval, and $__rate_interval's base.
       timeInterval: 30s
       pdcInjected: false
       tlsAuthWithCACert: true

@@ -70,7 +70,6 @@ spec:
             # The home page, for everyone without their own (Profile -> Preferences).
             - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
               value: /etc/grafana/dashboards/Overview/overview.json
-            # vmagent's scrape_interval, a faster refresh finds nothing new.
             - name: GF_DASHBOARDS_MIN_REFRESH_INTERVAL
               value: 30s
             # Installed on start (into the data volume) when missing, pinned like everything else.
