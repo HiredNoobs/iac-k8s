@@ -1,6 +1,5 @@
 # Who reaches the monitoring stack: its own pods (vmagent scraping, Grafana and vmalert querying,
-# remote writes), the Gateway's Envoy (each UI and API, the Proxmox hosts' metrics), and per
-# component below. Every other connection to its pods is dropped.
+# remote writes), and per component below. Every other connection to its pods is dropped.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -9,11 +8,24 @@ spec:
   podSelector: {}
   policyTypes: [Ingress]
   ingress:
-    # The namespace's own pods.
     - from:
         - podSelector: {}
+---
+# The Gateway's Envoy: each UI and API, and the Proxmox hosts' metrics (the components with a
+# route).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [alertmanager, grafana, victorialogs, victoriametrics, vmagent, vmalert, vmalert-logs]
+  policyTypes: [Ingress]
+  ingress:
     - from:
-        # The Gateway's Envoy.
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: envoy-gateway

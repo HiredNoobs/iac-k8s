@@ -1,6 +1,6 @@
-# Who reaches Vector: its own pods (the collectors send to the aggregator), rsyslog (syslog), the
-# Gateway's Envoy (journald from the VMs) and vmagent. Talos' logs come from the node itself to
-# its collector, which Cilium always allows. Every other connection to its pods is dropped.
+# Who reaches Vector: its own pods (the collectors send to the aggregator) and vmagent; what other
+# machines send to the aggregator is below. Talos' logs come from the node itself to its
+# collector, which Cilium always allows. Every other connection to its pods is dropped.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -12,6 +12,29 @@ spec:
     # The namespace's own pods.
     - from:
         - podSelector: {}
+    - from:
+        # vmagent, scraping metrics.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vmagent
+      ports:
+        - port: http-metrics
+---
+# What other machines send to the aggregator: rsyslog (syslog) and the Gateway's Envoy (journald
+# from the VMs).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aggregator
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: aggregator
+  policyTypes: [Ingress]
+  ingress:
     - from:
         # rsyslog, forwarding the LAN's syslog.
         - namespaceSelector:
@@ -32,13 +55,3 @@ spec:
               gateway.envoyproxy.io/owning-gateway-name: public
       ports:
         - port: journald
-    - from:
-        # vmagent, scraping metrics.
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: monitoring
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: vmagent
-      ports:
-        - port: http-metrics
