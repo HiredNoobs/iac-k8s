@@ -20,3 +20,4 @@ configMapGenerator:
       - rules/redis.yml
       - rules/rabbitmq.yml
       - rules/advisory-map.yml
+      - rules/terraform.yml

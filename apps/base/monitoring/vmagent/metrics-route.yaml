@@ -1,10 +1,12 @@
 # metrics.hirednoobs.com/influx/api/v2/write: the Proxmox hosts' metric server (pvestatd,
 # iac-homelab's proxmox_metrics_server) pushes the host's, its guests' and its storages' stats
 # here as InfluxDB lines, to vmagent's InfluxDB endpoint (the vmagent Backend, routes.yaml).
-# Proxmox checks /influx/health when the server is added or changed. Machines can't log in to
-# Authelia, so instead of it only the hosts' addresses are let through (the client's own
+# Proxmox checks /influx/health when the server is added or changed. The runner's jobs push
+# their results here too (iac-homelab's drift check: terraform_drift). Machines can't log in to
+# Authelia, so instead of it only these machines' addresses are let through (the client's own
 # address: externalTrafficPolicy keeps it, and the Gateway trusts no X-Forwarded-For), and only
-# these paths are routed. Anything on a host can write metrics here, so they say what a host sent.
+# these paths are routed. Anything on them can write metrics here, so the metrics say what a
+# machine sent.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -49,3 +51,8 @@ spec:
             - 192.168.111.3/32 # prx-002
             - 192.168.111.4/32 # prx-003
             - 192.168.111.9/32 # prx-999
+      - name: runner
+        action: Allow
+        principal:
+          clientCIDRs:
+            - 192.168.111.201/32 # prx-999-srv-runner-001
