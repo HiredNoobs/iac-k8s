@@ -1,7 +1,7 @@
 # Flows Cilium's network policies dropped, from Hubble's export to the agents' log
 # (infrastructure/controllers/cilium/release.yaml), parsed by Vector
-# (apps/base/vector/config/collector/hubble.yaml). With policyAuditMode on, a policy's drops are
-# only reported (event.action audit), so this stays quiet until enforcement.
+# (apps/base/vector/config/collector/hubble.yaml). In audit mode (policyAuditMode) they're only
+# reported, as event.action audit, and this stays quiet.
 #
 # Each group's interval is also the window its queries count over.
 groups:

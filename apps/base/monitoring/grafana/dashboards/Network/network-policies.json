@@ -94,7 +94,7 @@
       "type": "stat",
       "title": "Audited",
       "id": 2,
-      "description": "Flows a policy would drop, let through because Cilium runs in audit mode (policyAuditMode). Each is traffic that enforcing would cut: allow it in a policy, or accept it.",
+      "description": "Flows a policy would drop, let through by audit mode (policyAuditMode in infrastructure/controllers/cilium/release.yaml). 0 while policies are enforced; with audit mode on, each is traffic that enforcing would cut: allow it in a policy, or accept it.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"

@@ -116,10 +116,8 @@ spec:
             - '{"drop_reason_desc":["UNSUPPORTED_L3_PROTOCOL"]}'
 
     # -----------------------------------------------------
-    # Services in place of kube-proxy (eBPF, including masquerading). Policy in audit mode:
-    # traffic a policy would drop passes, and is reported as AUDIT.
+    # Services in place of kube-proxy (eBPF, including masquerading).
     # -----------------------------------------------------
     kubeProxyReplacement: true
     bpf:
       masquerade: true
-    policyAuditMode: true
