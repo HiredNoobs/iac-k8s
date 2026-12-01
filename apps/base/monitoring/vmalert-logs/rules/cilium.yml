@@ -40,3 +40,4 @@ groups:
             kubectl -n pihole exec pihole-0 -c pihole -- curl -sk -m 5 -o /dev/null
             https://victorialogs.monitoring.svc:9428/health (nothing allows pihole to reach
             VictoriaLogs).
+          tested: "2026-12-01"
