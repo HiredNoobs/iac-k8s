@@ -884,6 +884,177 @@
         "showCommonLabels": false,
         "showLabels": false
       }
+    },
+    {
+      "type": "row",
+      "title": "Cluster network (client)",
+      "id": 51,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 80
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Dropped and audited flows",
+      "id": 52,
+      "description": "Flows Cilium dropped or audited with the client at either end. Pods' addresses are in 10.245.0.0/16 and change with each pod. A side that isn't a pod shows Cilium's entity for it: world (outside the cluster), host or remote-node (a node, its own or another; kube-apiserver's calls to webhooks arrive as remote-node), kube-apiserver.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 81
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} (source.ip:~\"^${ip}$\" or destination.ip:~\"^${ip}$\") | format \"<Source.Namespace>/<Source.Workload.Name>\" as source | format if (Source.Entities:*) \"<Source.Entities>\" as source | format \"<Destination.Namespace>/<Destination.Workload.Name>\" as destination | format if (Destination.Entities:*) \"<Destination.Entities>\" as destination | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at source | replace (\"\\\",\\\"\", \", \") at source | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at destination | replace (\"\\\",\\\"\", \", \") at destination | copy event.action as verdict, event.reason as reason, source.ip as source_ip, destination.ip as destination_ip, destination.port as port | stats by (verdict, reason, source_ip, source, destination_ip, destination, port) count() as flows, max(_time) as _time | sort by (flows desc) | limit 50"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "port",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "flows",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "id": true,
+              "labels": true,
+              "streams": true,
+              "streamId": true
+            },
+            "indexByName": {
+              "verdict": 0,
+              "reason": 1,
+              "source_ip": 2,
+              "source": 3,
+              "destination_ip": 4,
+              "destination": 5,
+              "port": 6,
+              "flows": 7,
+              "Time": 8
+            },
+            "renameByName": {
+              "verdict": "Verdict",
+              "reason": "Reason",
+              "source_ip": "Source IP",
+              "source": "Source",
+              "destination_ip": "Destination IP",
+              "destination": "Destination",
+              "port": "Port",
+              "flows": "Flows",
+              "Time": "Last seen"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Flows",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "None"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "links": [
+        {
+          "title": "Network policies",
+          "url": "/d/network-policies"
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "Cilium flows",
+      "id": 53,
+      "description": "The client's dropped and audited flows, newest first.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 90
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "{event.dataset=\"hubble.flow\"} (source.ip:~\"^${ip}$\" or destination.ip:~\"^${ip}$\")",
+          "maxLines": 500
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": false
+      }
     }
   ],
   "id": null

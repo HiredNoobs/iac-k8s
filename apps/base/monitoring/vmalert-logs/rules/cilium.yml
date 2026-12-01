@@ -1,0 +1,42 @@
+# Flows Cilium's network policies dropped, from Hubble's export to the agents' log
+# (infrastructure/controllers/cilium/release.yaml), parsed by Vector
+# (apps/base/vector/config/collector/hubble.yaml). With policyAuditMode on, a policy's drops are
+# only reported (event.action audit), so this stays quiet until enforcement.
+#
+# Each group's interval is also the window its queries count over.
+groups:
+  - name: cilium
+    type: vlogs
+    interval: 5m
+    rules:
+      # Each side is <namespace>/<workload>, or Cilium's entities (world, host, ...) for an end
+      # that isn't a pod. src and dst, as a source label would replace the rule's own.
+      - alert: NetworkPolicyDenied
+        expr: >-
+          {event.dataset="hubble.flow"} event.action:=dropped event.reason:in(POLICY_DENIED, POLICY_DENY)
+          | format "<Source.Namespace>/<Source.Workload.Name>" as src
+          | format if (Source.Entities:*) "<Source.Entities>" as src
+          | format "<Destination.Namespace>/<Destination.Workload.Name>" as dst
+          | format if (Destination.Entities:*) "<Destination.Entities>" as dst
+          | replace_regexp ("/$|^\\[\"|\"\\]$", "") at src
+          | replace_regexp ("/$|^\\[\"|\"\\]$", "") at dst
+          | replace ("\",\"", ", ") at src
+          | replace ("\",\"", ", ") at dst
+          | copy destination.port as port
+          | stats by (src, dst, port) count() as flows
+        labels:
+          severity: warning
+          source: cilium
+        annotations:
+          summary: "{{ $value }} flows from {{ $labels.src }} to {{ $labels.dst }}:{{ $labels.port }} denied by a network policy in 5 minutes"
+          description: >-
+            Cilium dropped them: no policy allows {{ $labels.src }} to reach {{ $labels.dst }}
+            on port {{ $labels.port }}. Either a policy is missing that connection (the app
+            breaks), or something is trying a connection it shouldn't.
+          runbook: >-
+            The flows: the Network policies dashboard, or {event.dataset="hubble.flow"}
+            event.action:=dropped | fields _time, host.hostname, _msg. If the connection is
+            wanted, allow it in the destination's policy (or the source's egress). Trigger:
+            kubectl -n pihole exec pihole-0 -c pihole -- curl -sk -m 5 -o /dev/null
+            https://victorialogs.monitoring.svc:9428/health (nothing allows pihole to reach
+            VictoriaLogs).
