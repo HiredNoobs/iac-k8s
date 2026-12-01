@@ -1,0 +1,38 @@
+# Drift between iac-homelab's master and what its Terraform manages, from the clusters workflow's
+# daily plan (iac-homelab .forgejo/workflows/clusters.yml, drift). It pushes
+# terraform_drift_changes and terraform_drift_failed once a day, root labelled, through vmagent's
+# InfluxDB endpoint (apps/base/monitoring/vmagent/metrics-route.yaml). Pushed, not scraped:
+# there's no up, TerraformDriftCheckMissing stands in for it. last_over_time keeps the latest
+# result in view after the series goes stale (5 minutes), until the next run replaces it.
+groups:
+  - name: Terraform
+    interval: 60s
+    rules:
+      - alert: TerraformDrift
+        expr: 'last_over_time(terraform_drift_changes[26h]) > 0'
+        labels:
+          severity: warning
+        annotations:
+          summary: Terraform's {{ $labels.root }} root has drifted ({{ $value }} changes)
+          description: "A plan of iac-homelab's master would change {{ $value }} resources or outputs in {{ $labels.root }}: a change made outside Terraform (Proxmox's UI, ...), or a failed apply. The plan is in the log of the latest Clusters run's drift job. Undo the change or make it in Terraform, then run the workflow from the Actions tab to clear this."
+
+      - alert: TerraformDriftCheckFailed
+        expr: 'last_over_time(terraform_drift_failed[26h]) == 1'
+        labels:
+          severity: warning
+        annotations:
+          summary: Terraform's drift check for {{ $labels.root }} didn't finish
+          description: "The latest Clusters run's drift job stopped before its plan did: Vault refused it (its log names the claim), or the state or Proxmox's API couldn't be reached. Until it runs, drift goes unnoticed."
+
+      # lag() is the time since the last result within the window; absent_over_time covers a
+      # week without one, or none yet.
+      - alert: TerraformDriftCheckMissing
+        expr: |
+          lag(terraform_drift_failed{root="clusters"}[7d]) > 26 * 3600
+            or absent_over_time(terraform_drift_failed{root="clusters"}[7d])
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: No Terraform drift check result for {{ $labels.root }} in over a day
+          description: "The clusters workflow's daily drift job hasn't reported: the runner is down, the schedule didn't run, or the job couldn't reach metrics.hirednoobs.com (its log says why)."
