@@ -473,7 +473,7 @@
       "type": "table",
       "title": "Flows by source and destination",
       "id": 9,
-      "description": "One row per source, destination and port, most flows first. In audit mode these are the gaps to close before enforcing: allow the traffic in the destination's policy, or accept it. A side that isn't a pod shows Cilium's entity for it: world (outside the cluster), host or remote-node (a node, its own or another; kube-apiserver's calls to webhooks arrive as remote-node), kube-apiserver.",
+      "description": "One row per source, destination and port, most flows first. Denied by: the deny policy that dropped them, empty when no policy allows them. In audit mode these are the gaps to close before enforcing: allow the traffic in the destination's policy, or accept it. A side that isn't a pod shows Cilium's entity for it: world (outside the cluster), host or remote-node (a node, its own or another; kube-apiserver's calls to webhooks arrive as remote-node), kube-apiserver.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -493,7 +493,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") | format \"<Source.Namespace>/<Source.Workload.Name>\" as source | format if (Source.Entities:*) \"<Source.Entities>\" as source | format \"<Destination.Namespace>/<Destination.Workload.Name>\" as destination | format if (Destination.Entities:*) \"<Destination.Entities>\" as destination | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at source | replace (\"\\\",\\\"\", \", \") at source | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at destination | replace (\"\\\",\\\"\", \", \") at destination | copy event.action as verdict, destination.port as port, network.transport as transport | stats by (verdict, source, destination, port, transport) count() as flows, max(_time) as _time | sort by (flows desc) | limit 100"
+          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") | format \"<Source.Namespace>/<Source.Workload.Name>\" as source | format if (Source.Entities:*) \"<Source.Entities>\" as source | format \"<Destination.Namespace>/<Destination.Workload.Name>\" as destination | format if (Destination.Entities:*) \"<Destination.Entities>\" as destination | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at source | replace (\"\\\",\\\"\", \", \") at source | replace_regexp (\"/$|^\\\\[\\\"|\\\"\\\\]$\", \"\") at destination | replace (\"\\\",\\\"\", \", \") at destination | copy event.action as verdict, destination.port as port, network.transport as transport, rule.name as rule | stats by (verdict, source, destination, port, transport, rule) count() as flows, max(_time) as _time | sort by (flows desc) | limit 100"
         }
       ],
       "transformations": [
@@ -538,8 +538,9 @@
               "destination": 2,
               "port": 3,
               "transport": 4,
-              "flows": 5,
-              "Time": 6
+              "rule": 5,
+              "flows": 6,
+              "Time": 7
             },
             "renameByName": {
               "verdict": "Verdict",
@@ -547,6 +548,7 @@
               "destination": "Destination",
               "port": "Port",
               "transport": "Protocol",
+              "rule": "Denied by",
               "flows": "Flows",
               "Time": "Last seen"
             }

@@ -50,6 +50,26 @@ tests:
               assert!(!exists(."Flow.source"))
               assert!(!exists(."Flow.ethernet.source"))
 
+  - name: Hubble flow, dropped by a deny policy, named in rule.name
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": encode_json({"flow": {"time": "2026-12-03T15:42:18.204118930Z", "uuid": "3e9b4f6a-2c1d-4a8e-b7f0-5d6c9e8a1b2f", "emitter": {"name": "Hubble", "version": "1.20.4+gbeb276d2"}, "verdict": "DROPPED", "drop_reason": 181, "IP": {"source": "10.245.6.37", "destination": "192.168.111.2", "ipVersion": "IPv4"}, "l4": {"TCP": {"source_port": 51522, "destination_port": 8006, "flags": {"SYN": true}}}, "source": {"ID": 1873, "identity": 48113, "cluster_name": "default", "namespace": "mealie", "labels": ["k8s:app.kubernetes.io/name=mealie", "k8s:io.kubernetes.pod.namespace=mealie"], "pod_name": "mealie-6c9f8d7b5-q2wls", "workloads": [{"name": "mealie", "kind": "Deployment"}]}, "destination": {"identity": 16777217, "labels": ["cidr:192.168.0.0/16", "reserved:world"]}, "Type": "L3_L4", "node_name": "prx-001-srv-prod-core-worker-001", "node_labels": ["beta.kubernetes.io/arch=amd64", "beta.kubernetes.io/os=linux"], "event_type": {"type": 5}, "traffic_direction": "EGRESS", "policy_match_type": 1, "drop_reason_desc": "POLICY_DENY", "is_reply": false, "egress_denied_by": [{"name": "lan-deny", "labels": ["k8s:io.cilium.k8s.policy.derived-from=CiliumClusterwideNetworkPolicy", "k8s:io.cilium.k8s.policy.name=lan-deny", "k8s:io.cilium.k8s.policy.uid=6bbd206d-5bef-4eed-87dc-6053e5cc83c6"], "revision": "39", "kind": "CiliumClusterwideNetworkPolicy"}], "Summary": "TCP Flags: SYN"}, "node_name": "prx-001-srv-prod-core-worker-001", "time": "2026-12-03T15:42:18.204118930Z"}),
+            "timestamp": t'2026-12-03T15:42:18.250Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "kube-system", "pod_name": "cilium-z4csv", "container_name": "cilium-agent", "pod_node_name": "prx-001-srv-prod-core-worker-001"}
+          }
+    outputs:
+      - extract_from: final
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(."event.type", ["connection", "denied"])
+              assert_eq!(."event.reason", "POLICY_DENY")
+              assert_eq!(."rule.name", "lan-deny")
+              assert_eq!(."Destination.Entities", ["world"])
+
   - name: Hubble flow, from outside the cluster to a pod
     inputs:
       - insert_at: pods
