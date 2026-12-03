@@ -5,3 +5,6 @@ metadata:
   labels:
     # The collector reads the nodes' log files (hostPath), which baseline refuses.
     pod-security.kubernetes.io/enforce: privileged
+    # Its egress is being learned: Hubble exports its pods' connections out of the cluster
+    # (infrastructure/controllers/cilium/release.yaml).
+    egress.hirednoobs.com/learning: "true"

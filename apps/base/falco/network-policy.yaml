@@ -18,3 +18,27 @@ spec:
               app.kubernetes.io/name: vmagent
       ports:
         - port: 8765
+---
+# Learning what Falco connects to: every connection is allowed, and its DNS goes through the
+# Cilium agents' proxy, so Hubble records each name it looks up (exported to VictoriaLogs,
+# infrastructure/controllers/cilium/release.yaml).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: egress
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEntities:
+        - all

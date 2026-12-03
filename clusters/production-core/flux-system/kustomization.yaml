@@ -3,3 +3,14 @@ kind: Kustomization
 resources:
 - gotk-components.yaml
 - gotk-sync.yaml
+patches:
+- patch: |
+    apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: flux-system
+      labels:
+        # Its egress is being learned: Hubble exports its pods' connections out of the cluster
+        # (infrastructure/controllers/cilium/release.yaml). Without a learning policy: its DNS
+        # rule would put Flux's lookups through the Cilium agents' proxy, which Flux deploys.
+        egress.hirednoobs.com/learning: "true"

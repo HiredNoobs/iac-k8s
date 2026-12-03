@@ -19,6 +19,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: alertmanager
+        # Its egress is being learned: Hubble exports its connections out of the cluster
+        # (infrastructure/controllers/cilium/release.yaml).
+        egress.hirednoobs.com/learning: "true"
     spec:
       automountServiceAccountToken: false
       # nobody, the image's user (by number, runAsNonRoot can't check a name).
