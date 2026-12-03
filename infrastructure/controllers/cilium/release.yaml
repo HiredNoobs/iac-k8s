@@ -118,15 +118,16 @@ spec:
             # The connections out of the pod network (the LAN and the internet, the nodes, the API
             # server) of pods whose egress is being learned, labelled
             # egress.hirednoobs.com/learning on their namespace or themselves: each TCP
-            # connection's first packet, and UDP.
+            # connection's first packet, and UDP. Not their replies (a SYN-ACK has SYN set too) to
+            # the kubelet's probes, webhook calls, or the Gateway's and Pi-hole's clients.
             - '{"source_label": ["k8s:io.cilium.k8s.namespace.labels.egress.hirednoobs.com/learning=true",
                 "k8s:egress.hirednoobs.com/learning=true"],
                 "destination_label": ["reserved:world", "reserved:host", "reserved:remote-node", "reserved:kube-apiserver"],
-                "tcp_flags": [{"SYN": true}]}'
+                "tcp_flags": [{"SYN": true}], "reply": [false]}'
             - '{"source_label": ["k8s:io.cilium.k8s.namespace.labels.egress.hirednoobs.com/learning=true",
                 "k8s:egress.hirednoobs.com/learning=true"],
                 "destination_label": ["reserved:world", "reserved:host", "reserved:remote-node", "reserved:kube-apiserver"],
-                "protocol": ["udp"]}'
+                "protocol": ["udp"], "reply": [false]}'
           denyList:
             # Not pods' IPv6 multicast (router and neighbour solicitations, MLD), dropped as the
             # cluster is IPv4 only: every pod sends it, a few lines a minute on every node.
