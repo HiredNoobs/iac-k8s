@@ -1,5 +1,6 @@
 # The controllers' network policies (the apps' are with each app): connections to a namespace's pods
-# are dropped except from what its policy lists. Here, not with the controllers, as
+# are dropped except from what its policy lists. lan-deny.yaml is cluster-wide, for any namespace's
+# pods. Here, not with the controllers, as
 # CiliumNetworkPolicy is a Cilium CRD. The namespaces kube-apiserver calls (webhooks, APIServices)
 # need a CiliumNetworkPolicy: kube-apiserver runs on the control planes' host network, which only
 # Cilium's entities select. Its calls to a pod on another node come from that control plane's Cilium
@@ -15,6 +16,7 @@ resources:
   - envoy-gateway.yaml
   - external-secrets.yaml
   - kubelet-serving-cert-approver.yaml
+  - lan-deny.yaml
   - metrics-server.yaml
   - rabbitmq-system.yaml
   - reloader.yaml
