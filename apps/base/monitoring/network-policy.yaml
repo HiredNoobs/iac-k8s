@@ -106,3 +106,29 @@ spec:
               app.kubernetes.io/name: pihole
       ports:
         - port: https
+---
+# Learning what Grafana connects to: every connection is allowed, and its DNS goes through the
+# Cilium agents' proxy, so Hubble records each name it looks up (exported to VictoriaLogs,
+# infrastructure/controllers/cilium/release.yaml).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: egress-grafana
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEntities:
+        - all

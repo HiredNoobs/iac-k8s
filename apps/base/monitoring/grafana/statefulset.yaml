@@ -26,6 +26,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: grafana
+        # Its egress is being learned: Hubble exports its connections out of the cluster
+        # (infrastructure/controllers/cilium/release.yaml).
+        egress.hirednoobs.com/learning: "true"
     spec:
       automountServiceAccountToken: false
       # The grafana user from the image, fsGroup lets it write its data.

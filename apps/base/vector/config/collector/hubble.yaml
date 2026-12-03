@@ -1,8 +1,8 @@
 transforms:
-  # Hubble's flows: the ones Cilium's agents drop or audit, and the DNS lookups of the namespaces
-  # the export names (infrastructure/controllers/cilium/release.yaml), one JSON line each in the
-  # agent's log, {"flow": {...}, "node_name", "time"}, as hubble.flow. The agent's own lines are
-  # generic's.
+  # Hubble's flows: the ones Cilium's agents drop or audit, and the DNS lookups of pods whose egress
+  # policy has DNS rules (the export in infrastructure/controllers/cilium/release.yaml), one JSON
+  # line each in the agent's log, {"flow": {...}, "node_name", "time"}, as hubble.flow. The
+  # agent's own lines are generic's.
   #   event.action    the verdict, lower case (dropped, audit, forwarded), and event.type denied
   #                   for a drop, protocol rather than connection for a DNS lookup
   #   event.reason    why Cilium dropped it (POLICY_DENIED, UNSUPPORTED_L3_PROTOCOL, ...)
@@ -141,3 +141,11 @@ transforms:
       for_each(flatten(rest)) -> |key, value| {
         . = set!(., ["Flow." + key], value)
       }
+
+  # Lookups of cluster.local names: the pods' Services, and the search domains every other name is
+  # tried with first (ndots 5, <name>.<namespace>.svc.cluster.local and so on, NXDOMAIN). Egress
+  # to other pods follows their ingress policies, so only names outside the cluster are kept.
+  hubble_kept:
+    type: filter
+    inputs: [hubble]
+    condition: '!ends_with(string(."dns.question.name") ?? "", "cluster.local")'
