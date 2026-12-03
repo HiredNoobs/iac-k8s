@@ -51,6 +51,10 @@ spec:
             # X-Real-IP), so logs name the client rather than the Envoy pod.
             - name: IP_HEADER
               value: X-Forwarded-For
+            # No site icons fetched (only those already cached are served): fetching them would
+            # need the whole internet, as any site in a vault can be asked for.
+            - name: DISABLE_ICON_DOWNLOAD
+              value: "true"
           ports:
             - name: http
               containerPort: 8080

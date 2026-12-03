@@ -111,10 +111,9 @@ spec:
           filePath: stdout
           allowList:
             - '{"verdict":["DROPPED","AUDIT"]}'
-            # The DNS lookups of the namespaces whose egress is being learned (their egress
-            # policy sends DNS through the proxy): queries from their pods, answers to them.
-            - '{"source_pod":["mealie/"],"protocol":["dns"]}'
-            - '{"destination_pod":["mealie/"],"protocol":["dns"]}'
+            # DNS lookups, queries and answers. Only pods whose egress policy has DNS rules go
+            # through the proxy, so only theirs are seen.
+            - '{"protocol":["dns"]}'
           # Not pods' IPv6 multicast (router and neighbour solicitations, MLD), dropped as the
           # cluster is IPv4 only: every pod sends it, a few lines a minute on every node.
           denyList:
