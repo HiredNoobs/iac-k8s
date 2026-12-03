@@ -47,4 +47,4 @@ groups:
             -sk -m 5 -o /dev/null https://victorialogs.monitoring.svc:9428/health (nothing allows
             pihole to reach VictoriaLogs); kubectl -n mealie exec deploy/mealie -- python3 -c
             "import socket; socket.create_connection(('192.168.111.2', 8006), 5)" (lan-deny).
-          tested: "2026-12-01"
+          tested: "2026-12-03"
