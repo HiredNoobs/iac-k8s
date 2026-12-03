@@ -93,8 +93,9 @@ spec:
     # -----------------------------------------------------
     # Lean: no Envoy DaemonSet, no Hubble relay or UI. The agents' DNS proxy is on, for toFQDNs
     # egress rules; it brings Envoy, which runs idle inside each agent (no policy has HTTP rules).
-    # Hubble prints dropped and audited flows, and the DNS lookups below, to the agents' log, one
-    # JSON line each, which Vector parses (apps/base/vector/config/collector/hubble.yaml).
+    # Hubble prints dropped and audited flows, and the DNS lookups and connections below, to the
+    # agents' log, one JSON line each, which Vector parses
+    # (apps/base/vector/config/collector/hubble.yaml).
     # -----------------------------------------------------
     envoy:
       enabled: false
@@ -114,6 +115,18 @@ spec:
             # DNS lookups, queries and answers. Only pods whose egress policy has DNS rules go
             # through the proxy, so only theirs are seen.
             - '{"protocol":["dns"]}'
+            # The connections out of the pod network (the LAN and the internet, the nodes, the API
+            # server) of pods whose egress is being learned, labelled
+            # egress.hirednoobs.com/learning on their namespace or themselves: each TCP
+            # connection's first packet, and UDP.
+            - '{"source_label": ["k8s:io.cilium.k8s.namespace.labels.egress.hirednoobs.com/learning=true",
+                "k8s:egress.hirednoobs.com/learning=true"],
+                "destination_label": ["reserved:world", "reserved:host", "reserved:remote-node", "reserved:kube-apiserver"],
+                "tcp_flags": [{"SYN": true}]}'
+            - '{"source_label": ["k8s:io.cilium.k8s.namespace.labels.egress.hirednoobs.com/learning=true",
+                "k8s:egress.hirednoobs.com/learning=true"],
+                "destination_label": ["reserved:world", "reserved:host", "reserved:remote-node", "reserved:kube-apiserver"],
+                "protocol": ["udp"]}'
           # Not pods' IPv6 multicast (router and neighbour solicitations, MLD), dropped as the
           # cluster is IPv4 only: every pod sends it, a few lines a minute on every node.
           denyList:
