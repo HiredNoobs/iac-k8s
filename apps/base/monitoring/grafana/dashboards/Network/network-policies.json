@@ -34,7 +34,7 @@
         "label": "Verdict",
         "query": "audit,dropped",
         "includeAll": true,
-        "allValue": ".*",
+        "allValue": "audit|dropped",
         "multi": false,
         "current": {
           "text": "All",

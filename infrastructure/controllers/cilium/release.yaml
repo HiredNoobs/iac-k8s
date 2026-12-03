@@ -93,8 +93,8 @@ spec:
     # -----------------------------------------------------
     # Lean: no Envoy DaemonSet, no Hubble relay or UI. The agents' DNS proxy is on, for toFQDNs
     # egress rules; it brings Envoy, which runs idle inside each agent (no policy has HTTP rules).
-    # Hubble prints dropped and audited flows to the agents' log, one JSON line each, which Vector
-    # parses (apps/base/vector/config/collector/hubble.yaml).
+    # Hubble prints dropped and audited flows, and the DNS lookups below, to the agents' log, one
+    # JSON line each, which Vector parses (apps/base/vector/config/collector/hubble.yaml).
     # -----------------------------------------------------
     envoy:
       enabled: false
@@ -111,6 +111,10 @@ spec:
           filePath: stdout
           allowList:
             - '{"verdict":["DROPPED","AUDIT"]}'
+            # The DNS lookups of the namespaces whose egress is being learned (their egress
+            # policy sends DNS through the proxy): queries from their pods, answers to them.
+            - '{"source_pod":["mealie/"],"protocol":["dns"]}'
+            - '{"destination_pod":["mealie/"],"protocol":["dns"]}'
           # Not pods' IPv6 multicast (router and neighbour solicitations, MLD), dropped as the
           # cluster is IPv4 only: every pod sends it, a few lines a minute on every node.
           denyList:

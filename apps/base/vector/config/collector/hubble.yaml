@@ -1,10 +1,14 @@
 transforms:
-  # Hubble's flows: the ones Cilium's agents drop or audit (the export in
-  # infrastructure/controllers/cilium/release.yaml), one JSON line each in the agent's log,
-  # {"flow": {...}, "node_name", "time"}, as hubble.flow. The agent's own lines are generic's.
-  #   event.action    the verdict, lower case (dropped, audit), and event.type denied for a drop
+  # Hubble's flows: the ones Cilium's agents drop or audit, and the DNS lookups of the namespaces
+  # the export names (infrastructure/controllers/cilium/release.yaml), one JSON line each in the
+  # agent's log, {"flow": {...}, "node_name", "time"}, as hubble.flow. The agent's own lines are
+  # generic's.
+  #   event.action    the verdict, lower case (dropped, audit, forwarded), and event.type denied
+  #                   for a drop, protocol rather than connection for a DNS lookup
   #   event.reason    why Cilium dropped it (POLICY_DENIED, UNSUPPORTED_L3_PROTOCOL, ...)
   #   source.*, destination.*, network.type, network.transport  the addresses, ports and protocol
+  #   dns.*           a lookup: dns.type (query, answer), dns.question.name and .type, and an
+  #                   answer's dns.response_code and dns.resolved_ip; event.duration its latency
   #   Source.*, Destination.*  each side as Kubernetes knows it: Namespace (from the pod's labels
   #                   when Hubble doesn't name it), Pod, Workload.Kind and .Name, Cilium's
   #                   Identity, and for a side that isn't a pod Entities (Cilium's reserved
@@ -31,12 +35,16 @@ transforms:
       } else {
         ."event.action" = downcase(verdict)
       }
+      # A DNS lookup is the protocol's event, anything else a connection's.
+      l7 = object(flow.l7) ?? {}
+      dns = object(l7.dns) ?? {}
+      kind = if dns != {} { "protocol" } else { "connection" }
       ."event.type" = if verdict == "DROPPED" {
-        ["connection", "denied"]
+        [kind, "denied"]
       } else if includes(["FORWARDED", "AUDIT"], verdict) {
-        ["connection", "allowed"]
+        [kind, "allowed"]
       } else {
-        ["connection"]
+        [kind]
       }
       if is_string(flow.uuid) { ."event.id" = flow.uuid }
       reason = string(flow.drop_reason_desc) ?? ""
@@ -57,6 +65,31 @@ transforms:
         if is_integer(fields.destination_port) { ."destination.port" = fields.destination_port }
         fields = remove!(remove!(fields, ["source_port"]), ["destination_port"])
         if fields != {} { l4 = set!(l4, [protocol], fields) }
+      }
+
+      # A lookup through the agents' DNS proxy (a pod under an egress policy with DNS rules): the
+      # query, or its answer. What's used here leaves l7, the rest stays under Flow.l7.
+      if dns != {} {
+        ."network.protocol" = "dns"
+        answer = l7.type == "RESPONSE"
+        ."dns.type" = if answer { "answer" } else { "query" }
+        name = string(dns.query) ?? ""
+        if name != "" { ."dns.question.name" = replace(name, r'\.$', "") }
+        qtype = string(dns.qtypes[0]) ?? ""
+        if qtype != "" { ."dns.question.type" = qtype }
+        if answer {
+          # Hubble leaves the code out when it's 0.
+          codes = {"0": "NOERROR", "1": "FORMERR", "2": "SERVFAIL", "3": "NXDOMAIN", "4": "NOTIMP", "5": "REFUSED"}
+          code = to_string(int(dns.rcode) ?? 0)
+          ."dns.response_code" = string(get!(codes, [code])) ?? code
+          ips = array(dns.ips) ?? []
+          if ips != [] { ."dns.resolved_ip" = ips }
+        }
+        latency = to_int(l7.latency_ns) ?? 0
+        if latency > 0 { ."event.duration" = latency }
+        dns = filter(dns) -> |key, _value| { !includes(["query", "qtypes", "rcode", "ips"], key) }
+        l7 = filter(l7) -> |key, _value| { !includes(["type", "latency_ns", "dns"], key) }
+        if dns != {} { l7.dns = dns }
       }
 
       # Keyed by side, not a list: for_each takes an object's keys in alphabetical order.
@@ -100,10 +133,11 @@ transforms:
       if reason != "" { msg = msg + " (" + reason + ")" }
       ._msg = msg
 
-      moved = ["verdict", "uuid", "drop_reason", "drop_reason_desc", "IP", "l4", "source", "destination", "Summary"]
+      moved = ["verdict", "uuid", "drop_reason", "drop_reason_desc", "IP", "l4", "l7", "source", "destination", "Summary"]
       repeated = ["time", "node_name", "node_labels", "emitter", "ethernet", "event_type", "Type"]
       rest = filter(flow) -> |key, _value| { !includes(moved, key) && !includes(repeated, key) }
       if l4 != {} { rest.l4 = l4 }
+      if l7 != {} { rest.l7 = l7 }
       for_each(flatten(rest)) -> |key, value| {
         . = set!(., ["Flow." + key], value)
       }
