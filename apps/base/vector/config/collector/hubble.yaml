@@ -7,6 +7,7 @@ transforms:
   #   event.action    the verdict, lower case (dropped, audit, forwarded), and event.type denied
   #                   for a drop, protocol rather than connection for a DNS lookup
   #   event.reason    why Cilium dropped it (POLICY_DENIED, UNSUPPORTED_L3_PROTOCOL, ...)
+  #   rule.name       the policy whose deny rule dropped it (POLICY_DENY)
   #   source.*, destination.*, network.type, network.transport  the addresses, ports and protocol
   #   dns.*           a lookup: dns.type (query, answer), dns.question.name and .type, and an
   #                   answer's dns.response_code and dns.resolved_ip; event.duration its latency
@@ -50,6 +51,14 @@ transforms:
       if is_string(flow.uuid) { ."event.id" = flow.uuid }
       reason = string(flow.drop_reason_desc) ?? ""
       if reason != "" { ."event.reason" = reason }
+      # The policies whose deny rules dropped it (none when no policy allows it).
+      denied_by = append(array(flow.ingress_denied_by) ?? [], array(flow.egress_denied_by) ?? [])
+      policies = []
+      for_each(denied_by) -> |_i, policy| {
+        fields = object(policy) ?? {}
+        if is_string(fields.name) { policies = push(policies, fields.name) }
+      }
+      if policies != [] { ."rule.name" = join(policies, ", ") }
 
       ip = object(flow.IP) ?? {}
       if is_string(ip.source) { ."source.ip" = ip.source }

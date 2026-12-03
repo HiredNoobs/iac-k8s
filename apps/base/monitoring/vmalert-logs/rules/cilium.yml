@@ -10,7 +10,9 @@ groups:
     interval: 5m
     rules:
       # Each side is <namespace>/<workload>, or Cilium's entities (world, host, ...) for an end
-      # that isn't a pod. src and dst, as a source label would replace the rule's own.
+      # that isn't a pod. src and dst, as a source label would replace the rule's own. rule is the
+      # deny policy that dropped them (POLICY_DENY), empty when no policy allows them
+      # (POLICY_DENIED).
       - alert: NetworkPolicyDenied
         expr: >-
           {event.dataset="hubble.flow"} event.action:=dropped event.reason:in(POLICY_DENIED, POLICY_DENY)
@@ -22,22 +24,27 @@ groups:
           | replace_regexp ("/$|^\\[\"|\"\\]$", "") at dst
           | replace ("\",\"", ", ") at src
           | replace ("\",\"", ", ") at dst
-          | copy destination.port as port
-          | stats by (src, dst, port) count() as flows
+          | copy destination.port as port, rule.name as rule
+          | stats by (src, dst, port, rule) count() as flows
         labels:
           severity: warning
           source: cilium
         annotations:
-          summary: "{{ $value }} flows from {{ $labels.src }} to {{ $labels.dst }}:{{ $labels.port }} denied by a network policy in 5 minutes"
+          summary: "{{ $value }} flows from {{ $labels.src }} to {{ $labels.dst }}:{{ $labels.port }} dropped by {{ if $labels.rule }}the deny policy {{ $labels.rule }}{{ else }}the network policies{{ end }} in 5 minutes"
           description: >-
-            Cilium dropped them: no policy allows {{ $labels.src }} to reach {{ $labels.dst }}
-            on port {{ $labels.port }}. Either a policy is missing that connection (the app
-            breaks), or something is trying a connection it shouldn't.
+            {{ if $labels.rule }}The deny policy {{ $labels.rule }} blocks {{ $labels.src }}
+            from reaching {{ $labels.dst }} on port {{ $labels.port }}. Either it covers a
+            connection the app needs, or something is trying a connection it shouldn't.{{ else }}No
+            policy allows {{ $labels.src }} to reach {{ $labels.dst }} on port
+            {{ $labels.port }}. Either a policy is missing that connection (the app breaks), or
+            something is trying a connection it shouldn't.{{ end }}
           runbook: >-
             The flows: the Network policies dashboard, or {event.dataset="hubble.flow"}
-            event.action:=dropped | fields _time, host.hostname, _msg. If the connection is
-            wanted, allow it in the destination's policy (or the source's egress). Trigger:
-            kubectl -n pihole exec pihole-0 -c pihole -- curl -sk -m 5 -o /dev/null
-            https://victorialogs.monitoring.svc:9428/health (nothing allows pihole to reach
-            VictoriaLogs).
+            event.action:=dropped | fields _time, host.hostname, rule.name, _msg. If the
+            connection is wanted: without a rule, allow it in the destination's policy (or the
+            source's egress); with one, leave the source out of that deny policy's selector (a
+            deny beats every allow). Triggers: kubectl -n pihole exec pihole-0 -c pihole -- curl
+            -sk -m 5 -o /dev/null https://victorialogs.monitoring.svc:9428/health (nothing allows
+            pihole to reach VictoriaLogs); kubectl -n mealie exec deploy/mealie -- python3 -c
+            "import socket; socket.create_connection(('192.168.111.2', 8006), 5)" (lan-deny).
           tested: "2026-12-01"
