@@ -5,3 +5,6 @@ metadata:
   labels:
     # Pi-hole's image starts as root and drops to its own user itself, which restricted refuses.
     pod-security.kubernetes.io/enforce: baseline
+    # Its egress is being learned: Hubble exports its pods' connections out of the cluster
+    # (infrastructure/controllers/cilium/release.yaml).
+    egress.hirednoobs.com/learning: "true"

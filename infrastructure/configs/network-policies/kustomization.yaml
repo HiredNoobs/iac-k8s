@@ -1,14 +1,14 @@
 # The controllers' network policies (the apps' are with each app): connections to a namespace's pods
 # are dropped except from what its policy lists. lan-deny.yaml is cluster-wide, for any namespace's
-# pods. Here, not with the controllers, as
-# CiliumNetworkPolicy is a Cilium CRD. The namespaces kube-apiserver calls (webhooks, APIServices)
-# need a CiliumNetworkPolicy: kube-apiserver runs on the control planes' host network, which only
-# Cilium's entities select. Its calls to a pod on another node come from that control plane's Cilium
-# address (cilium_host), which Cilium knows only as remote-node, so those policies allow remote-node
-# as well: every other node's host network. A CiliumNetworkPolicy port without a protocol is any
-# protocol, so each gives protocol TCP: Cilium warns about a named port it can't find as UDP and
-# SCTP, once a minute per pod. Not here: Longhorn's and Flux's policies come with them,
-# kube-vip and node-exporter run on the host's network, and kube-system has none.
+# pods. Here, not with the controllers, as CiliumNetworkPolicy is a Cilium CRD. The namespaces
+# kube-apiserver calls (webhooks, APIServices) need a CiliumNetworkPolicy: kube-apiserver runs on
+# the control planes' host network, which only Cilium's entities select. Its calls to a pod on
+# another node come from that control plane's Cilium address (cilium_host), which Cilium knows only
+# as remote-node, so those policies allow remote-node as well: every other node's host network. A
+# CiliumNetworkPolicy port without a protocol is any protocol, so each gives protocol TCP: Cilium
+# warns about a named port it can't find as UDP and SCTP, once a minute per pod. Not here:
+# Longhorn's ingress policies and Flux's policies come with them, kube-vip and node-exporter run
+# on the host's network, and kube-system has none.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -17,6 +17,7 @@ resources:
   - external-secrets.yaml
   - kubelet-serving-cert-approver.yaml
   - lan-deny.yaml
+  - longhorn-system.yaml
   - metrics-server.yaml
   - rabbitmq-system.yaml
   - reloader.yaml

@@ -16,6 +16,15 @@ resources:
   - standalone-install.yaml
 patches:
   - patch: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: kubelet-serving-cert-approver
+        labels:
+          # Its egress is being learned: Hubble exports its pods' connections out of the cluster
+          # (infrastructure/controllers/cilium/release.yaml).
+          egress.hirednoobs.com/learning: "true"
+  - patch: |
       apiVersion: apps/v1
       kind: Deployment
       metadata:

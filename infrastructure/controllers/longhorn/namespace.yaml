@@ -6,6 +6,9 @@ metadata:
   labels:
     # Its pods need host access (iSCSI, the disks), which baseline refuses.
     pod-security.kubernetes.io/enforce: privileged
+    # Its egress is being learned: Hubble exports its pods' connections out of the cluster
+    # (infrastructure/controllers/cilium/release.yaml).
+    egress.hirednoobs.com/learning: "true"
   annotations:
     # Never pruned: deleting the namespace would delete every volume.
     kustomize.toolkit.fluxcd.io/prune: disabled

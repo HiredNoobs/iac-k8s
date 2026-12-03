@@ -107,17 +107,17 @@ spec:
       ports:
         - port: https
 ---
-# Learning what Grafana connects to: every connection is allowed, and its DNS goes through the
-# Cilium agents' proxy, so Hubble records each name it looks up (exported to VictoriaLogs,
-# infrastructure/controllers/cilium/release.yaml).
+# Learning what the pods labelled egress.hirednoobs.com/learning connect to: every connection is
+# allowed, and their DNS goes through the Cilium agents' proxy, so Hubble records each name they
+# look up (exported to VictoriaLogs, infrastructure/controllers/cilium/release.yaml).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: egress-grafana
+  name: egress-learning
 spec:
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: grafana
+      egress.hirednoobs.com/learning: "true"
   egress:
     - toEndpoints:
         - matchLabels:
