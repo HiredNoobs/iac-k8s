@@ -134,3 +134,15 @@ tests:
             "kubernetes": {"pod_namespace": "kube-system", "pod_name": "cilium-z4csv", "container_name": "cilium-agent", "pod_node_name": "prx-001-srv-prod-core-worker-001"}
           }
     no_outputs_from: [final, unparsed]
+
+  - name: Hubble flow, a reverse lookup of a pod's address is dropped
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": encode_json({"flow": {"time": "2026-12-04T11:20:43.118402571Z", "uuid": "5a7d2c1e-9f3b-4d6a-8e2c-1b0f9e8d7c6a", "emitter": {"name": "Hubble", "version": "1.20.4+gbeb276d2"}, "verdict": "FORWARDED", "IP": {"source": "10.245.3.17", "destination": "10.245.4.21", "ipVersion": "IPv4"}, "l4": {"UDP": {"source_port": 53, "destination_port": 52114}}, "source": {"ID": 211, "identity": 15309, "cluster_name": "default", "namespace": "kube-system", "labels": ["k8s:io.kubernetes.pod.namespace=kube-system", "k8s:k8s-app=kube-dns"], "pod_name": "coredns-78d87fb69b-6tq2x", "workloads": [{"name": "coredns", "kind": "Deployment"}]}, "destination": {"ID": 2214, "identity": 30871, "cluster_name": "default", "namespace": "rabbitmq", "labels": ["k8s:app.kubernetes.io/name=rabbitmq", "k8s:io.kubernetes.pod.namespace=rabbitmq"], "pod_name": "rabbitmq-1", "workloads": [{"name": "rabbitmq", "kind": "StatefulSet"}]}, "Type": "L7", "node_name": "prx-001-srv-prod-core-worker-002", "node_labels": ["beta.kubernetes.io/arch=amd64", "beta.kubernetes.io/os=linux"], "l7": {"type": "RESPONSE", "latency_ns": "298114", "dns": {"query": "42.5.245.10.in-addr.arpa.", "ttl": 30, "observation_source": "proxy", "qtypes": ["PTR"], "rrtypes": ["PTR"]}}, "event_type": {"type": 129}, "traffic_direction": "EGRESS", "is_reply": true, "Summary": "DNS Answer TTL: 30 (Proxy 42.5.245.10.in-addr.arpa. PTR)"}, "node_name": "prx-001-srv-prod-core-worker-002", "time": "2026-12-04T11:20:43.118402571Z"}),
+            "timestamp": t'2026-12-04T11:20:43.150Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "kube-system", "pod_name": "cilium-z4csv", "container_name": "cilium-agent", "pod_node_name": "prx-001-srv-prod-core-worker-002"}
+          }
+    no_outputs_from: [final, unparsed]
