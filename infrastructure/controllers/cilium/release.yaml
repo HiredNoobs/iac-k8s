@@ -91,9 +91,10 @@ spec:
           memory: 256Mi
 
     # -----------------------------------------------------
-    # Lean: no Envoy (no HTTP policy), no Hubble relay or UI. The agents' DNS proxy is on, for
-    # toFQDNs egress rules. Hubble prints dropped and audited flows to the agents' log, one JSON
-    # line each, which Vector parses (apps/base/vector/config/collector/hubble.yaml).
+    # Lean: no Envoy DaemonSet, no Hubble relay or UI. The agents' DNS proxy is on, for toFQDNs
+    # egress rules; it brings Envoy, which runs idle inside each agent (no policy has HTTP rules).
+    # Hubble prints dropped and audited flows to the agents' log, one JSON line each, which Vector
+    # parses (apps/base/vector/config/collector/hubble.yaml).
     # -----------------------------------------------------
     envoy:
       enabled: false
