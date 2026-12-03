@@ -127,10 +127,14 @@ spec:
                 "k8s:egress.hirednoobs.com/learning=true"],
                 "destination_label": ["reserved:world", "reserved:host", "reserved:remote-node", "reserved:kube-apiserver"],
                 "protocol": ["udp"]}'
-          # Not pods' IPv6 multicast (router and neighbour solicitations, MLD), dropped as the
-          # cluster is IPv4 only: every pod sends it, a few lines a minute on every node.
           denyList:
+            # Not pods' IPv6 multicast (router and neighbour solicitations, MLD), dropped as the
+            # cluster is IPv4 only: every pod sends it, a few lines a minute on every node.
             - '{"drop_reason_desc":["UNSUPPORTED_L3_PROTOCOL"]}'
+            # A policy's drop is reported twice, by the datapath (event type 1) and as the policy's
+            # verdict: only the verdict, which names the policy (ingress_denied_by,
+            # egress_denied_by).
+            - '{"event_type":[{"type":1}],"drop_reason_desc":["POLICY_DENIED","POLICY_DENY"]}'
 
     # -----------------------------------------------------
     # Services in place of kube-proxy (eBPF, including masquerading).
