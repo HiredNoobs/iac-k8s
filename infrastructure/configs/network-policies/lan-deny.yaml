@@ -1,0 +1,24 @@
+# The pods it selects can't reach private addresses: the LAN (Proxmox, the NAS, prx-999, the
+# router). Deny only (enableDefaultDeny off), so it changes nothing else for them, and a deny beats
+# any allow: a pod that needs a LAN address is left out of the selector. In-cluster connections
+# aren't affected: CIDR rules don't match pods or nodes, a Service's address (the Gateway's
+# LoadBalancer one included) is translated to its pods' before the policy applies, and the pods'
+# range is excepted for a new pod's address that a node doesn't know yet.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: lan-deny
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:io.kubernetes.pod.namespace: mealie
+  enableDefaultDeny:
+    egress: false
+    ingress: false
+  egressDeny:
+    - toCIDRSet:
+        - cidr: 10.0.0.0/8
+          except:
+            - 10.245.0.0/16
+        - cidr: 172.16.0.0/12
+        - cidr: 192.168.0.0/16
