@@ -87,3 +87,38 @@ tests:
               # Only the ports were in l4.
               assert!(!exists(."Flow.l4.UDP.source_port"))
               assert_eq!(."Flow.is_reply", false)
+
+  - name: Hubble flow, a DNS answer through the agents' proxy
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": encode_json({"flow": {"time": "2026-12-04T10:02:11.481935207Z", "uuid": "5b0f3d1e-9c47-4f6a-8e2b-2d8f7c1a9e44", "emitter": {"name": "Hubble", "version": "1.20.4+gbeb276d2"}, "verdict": "FORWARDED", "IP": {"source": "10.245.3.17", "destination": "10.245.6.37", "ipVersion": "IPv4"}, "l4": {"UDP": {"source_port": 53, "destination_port": 41862}}, "source": {"ID": 211, "identity": 15309, "cluster_name": "default", "namespace": "kube-system", "labels": ["k8s:io.kubernetes.pod.namespace=kube-system", "k8s:k8s-app=kube-dns"], "pod_name": "coredns-78d87fb69b-6tq2x", "workloads": [{"name": "coredns", "kind": "Deployment"}]}, "destination": {"ID": 1873, "identity": 48113, "cluster_name": "default", "namespace": "mealie", "labels": ["k8s:app.kubernetes.io/name=mealie", "k8s:io.kubernetes.pod.namespace=mealie"], "pod_name": "mealie-6c9f8d7b5-q2wls", "workloads": [{"name": "mealie", "kind": "Deployment"}]}, "Type": "L7", "node_name": "prx-001-srv-prod-core-worker-001", "node_labels": ["beta.kubernetes.io/arch=amd64", "beta.kubernetes.io/os=linux"], "l7": {"type": "RESPONSE", "latency_ns": "2894112", "dns": {"query": "www.bbcgoodfood.com.", "ips": ["151.101.0.81", "151.101.64.81"], "ttl": 30, "cnames": ["bbcgoodfood.map.fastly.net."], "observation_source": "proxy", "qtypes": ["A"], "rrtypes": ["CNAME", "A"]}}, "event_type": {"type": 129}, "traffic_direction": "EGRESS", "is_reply": true, "Summary": "DNS Answer \"151.101.0.81,151.101.64.81\" TTL: 30 (Proxy www.bbcgoodfood.com. A)"}, "node_name": "prx-001-srv-prod-core-worker-001", "time": "2026-12-04T10:02:11.481935207Z"}),
+            "timestamp": t'2026-12-04T10:02:11.500Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "kube-system", "pod_name": "cilium-z4csv", "container_name": "cilium-agent", "pod_node_name": "prx-001-srv-prod-core-worker-001"}
+          }
+    outputs:
+      - extract_from: final
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(."event.dataset", "hubble.flow")
+              assert_eq!(."event.type", ["protocol", "allowed"])
+              assert_eq!(."event.action", "forwarded")
+              assert_eq!(."event.duration", 2894112)
+              assert_eq!(."network.protocol", "dns")
+              assert_eq!(."dns.type", "answer")
+              assert_eq!(."dns.question.name", "www.bbcgoodfood.com")
+              assert_eq!(."dns.question.type", "A")
+              assert_eq!(."dns.response_code", "NOERROR")
+              assert_eq!(."dns.resolved_ip", ["151.101.0.81", "151.101.64.81"])
+              assert_eq!(."Source.Namespace", "kube-system")
+              assert_eq!(."Destination.Namespace", "mealie")
+              assert_eq!(._msg, "FORWARDED 10.245.3.17:53 (kube-system/coredns-78d87fb69b-6tq2x) -> 10.245.6.37:41862 (mealie/mealie-6c9f8d7b5-q2wls): DNS Answer \"151.101.0.81,151.101.64.81\" TTL: 30 (Proxy www.bbcgoodfood.com. A)")
+              # The rest of the answer stays under Flow.
+              assert_eq!(."Flow.l7.dns.ttl", 30)
+              assert_eq!(."Flow.l7.dns.cnames", ["bbcgoodfood.map.fastly.net."])
+              assert!(!exists(."Flow.l7.dns.query"))
+              assert!(!exists(."Flow.l7.dns.ips"))
+              assert!(!exists(."Flow.l7.type"))
