@@ -1,0 +1,29 @@
+# Pods can't reach the nodes' own ports: Talos' API (50000), the kubelet (10250) and etcd
+# (2379-2381). lan-deny.yaml doesn't cover the nodes, as CIDR rules don't match them. Deny only
+# (enableDefaultDeny off), so it changes nothing else for the pods it selects. Not the API server's
+# port (6443): pods reach it at the control planes' addresses. On kubectl's pods alone, which watch
+# the API, to show an entity deny leaves the API reachable before it's widened.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: node-deny
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:io.kubernetes.pod.namespace: kubectl
+  enableDefaultDeny:
+    egress: false
+    ingress: false
+  egressDeny:
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "50000"
+              protocol: TCP
+            - port: "10250"
+              protocol: TCP
+            - port: "2379"
+              endPort: 2381
+              protocol: TCP
