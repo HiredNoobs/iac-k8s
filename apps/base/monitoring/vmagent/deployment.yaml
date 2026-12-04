@@ -20,6 +20,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: vmagent
+        # It scrapes exporters on the LAN: left out of lan-deny
+        # (infrastructure/configs/network-policies/lan-deny.yaml).
+        network.hirednoobs.com/lan: allowed
     spec:
       serviceAccountName: vmagent
       securityContext:

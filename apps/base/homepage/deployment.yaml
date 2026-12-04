@@ -19,6 +19,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: homepage
+        # Its widgets read the NAS and Proxmox: left out of lan-deny
+        # (infrastructure/configs/network-policies/lan-deny.yaml).
+        network.hirednoobs.com/lan: allowed
     spec:
       automountServiceAccountToken: false
       # The image's files are owned by 1000 (node), its entrypoint skips the chowns and

@@ -21,6 +21,10 @@ spec:
       envoyDeployment:
         replicas: 2
         pod:
+          # Its backends include the NAS and Proxmox: left out of lan-deny
+          # (infrastructure/configs/network-policies/lan-deny.yaml).
+          labels:
+            network.hirednoobs.com/lan: allowed
           topologySpreadConstraints:
             - maxSkew: 1
               topologyKey: topology.kubernetes.io/zone
