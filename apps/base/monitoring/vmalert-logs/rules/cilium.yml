@@ -43,8 +43,8 @@ groups:
             event.action:=dropped | fields _time, host.hostname, rule.name, _msg. If the
             connection is wanted: without a rule, allow it in the destination's policy (or the
             source's egress); with one, leave the source out of that deny policy's selector (a
-            deny beats every allow; lan-deny's: the pod label network.hirednoobs.com/lan:
-            allowed). Triggers: kubectl -n pihole exec pihole-0 -c pihole -- curl
+            deny beats every allow; lan-deny's and node-deny's: the pod labels
+            network.hirednoobs.com/lan and network.hirednoobs.com/nodes, allowed). Triggers: kubectl -n pihole exec pihole-0 -c pihole -- curl
             -sk -m 5 -o /dev/null https://victorialogs.monitoring.svc:9428/health (nothing allows
             pihole to reach VictoriaLogs); kubectl -n mealie exec deploy/mealie -- python3 -c
             "import socket; socket.create_connection(('192.168.111.2', 8006), 5)" (lan-deny).
