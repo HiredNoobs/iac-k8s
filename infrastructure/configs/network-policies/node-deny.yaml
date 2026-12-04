@@ -1,16 +1,24 @@
-# Pods can't reach the nodes' own ports: Talos' API (50000), the kubelet (10250) and etcd
-# (2379-2381). lan-deny.yaml doesn't cover the nodes, as CIDR rules don't match them. Deny only
-# (enableDefaultDeny off), so it changes nothing else for the pods it selects. Not the API server's
-# port (6443): pods reach it at the control planes' addresses. On kubectl's pods alone, which watch
-# the API, to show an entity deny leaves the API reachable before it's widened.
+# Pods can't reach the nodes (control planes included) on any port but the API server's 6443, which
+# API clients reach through the kubernetes Service: not Talos' API, the kubelets, etcd,
+# node-exporter or Cilium's ports. CIDR rules don't match the nodes, so lan-deny.yaml doesn't cover
+# them. Deny only (enableDefaultDeny off), so it changes nothing else for the pods it selects; the
+# kubelets' probes are the nodes' own connections, and a Service's address is translated to its
+# pods' first. A deny beats any allow, so a pod that needs a node is left out of the selector:
+# kube-system and flux-system (the cluster and Flux mustn't depend on a policy Flux deploys),
+# longhorn-system (storage, on the nodes), and pods labelled network.hirednoobs.com/nodes: allowed.
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: node-deny
 spec:
   endpointSelector:
-    matchLabels:
-      k8s:io.kubernetes.pod.namespace: kubectl
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: NotIn
+        values: [kube-system, flux-system, longhorn-system]
+      - key: k8s:network.hirednoobs.com/nodes
+        operator: NotIn
+        values: [allowed]
   enableDefaultDeny:
     egress: false
     ingress: false
@@ -20,10 +28,12 @@ spec:
         - remote-node
       toPorts:
         - ports:
-            - port: "50000"
+            - port: "1"
+              endPort: 6442
               protocol: TCP
-            - port: "10250"
+            - port: "6444"
+              endPort: 65535
               protocol: TCP
-            - port: "2379"
-              endPort: 2381
-              protocol: TCP
+            - port: "1"
+              endPort: 65535
+              protocol: UDP
