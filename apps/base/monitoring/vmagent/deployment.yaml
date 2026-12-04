@@ -23,6 +23,9 @@ spec:
         # It scrapes exporters on the LAN: left out of lan-deny
         # (infrastructure/configs/network-policies/lan-deny.yaml).
         network.hirednoobs.com/lan: allowed
+        # It scrapes the nodes (node-exporter, the kubelets, etcd): left out of node-deny
+        # (infrastructure/configs/network-policies/node-deny.yaml).
+        network.hirednoobs.com/nodes: allowed
     spec:
       serviceAccountName: vmagent
       securityContext:

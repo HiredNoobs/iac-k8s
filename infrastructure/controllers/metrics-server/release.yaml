@@ -29,6 +29,10 @@ spec:
       type: cert-manager
     apiService:
       insecureSkipTLSVerify: false
+    # It reads the kubelets: left out of node-deny
+    # (infrastructure/configs/network-policies/node-deny.yaml).
+    podLabels:
+      network.hirednoobs.com/nodes: allowed
     # The chart's securityContext already meets the restricted pod security standard. Requests
     # sized for a handful of nodes (the chart's are 100m/200Mi).
     resources:
