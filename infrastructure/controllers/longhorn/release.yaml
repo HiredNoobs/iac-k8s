@@ -60,6 +60,10 @@ spec:
       concurrentAutomaticEngineUpgradePerNodeLimit: 1
       # One replica rebuild per node at a time (the default is 5), to limit their disk writes.
       concurrentReplicaRebuildPerNodeLimit: 1
+      # No calls to Rancher's upgrade responder (longhorn-upgrade-responder.rancher.io), for new
+      # versions or usage data: upgrades come from Renovate.
+      upgradeChecker: false
+      allowCollectingLonghornUsageMetrics: false
     # The default StorageClass, longhorn. longhorn-single (one copy) is in
     # infrastructure/configs/longhorn.
     persistence:
