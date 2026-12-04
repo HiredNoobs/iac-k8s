@@ -29,6 +29,11 @@ spec:
       # update-pins: image=prom/blackbox-exporter
       tag: v0.29.1
       digest: sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+    # It probes addresses on the LAN: left out of lan-deny
+    # (infrastructure/configs/network-policies/lan-deny.yaml).
+    pod:
+      labels:
+        network.hirednoobs.com/lan: allowed
     extraArgs:
       - --log.format=json
       - --log.prober=warn

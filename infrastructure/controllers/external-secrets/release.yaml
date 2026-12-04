@@ -42,6 +42,10 @@ spec:
       requests:
         cpu: 10m
         memory: 64Mi
+    # The controller reads Vault (192.168.111.202): left out of lan-deny
+    # (infrastructure/configs/network-policies/lan-deny.yaml).
+    podLabels:
+      network.hirednoobs.com/lan: allowed
     # Vault's Kubernetes auth reviews ESO's token with that same token (no long-lived reviewer
     # token in Vault), which needs the TokenReview API.
     systemAuthDelegator: true

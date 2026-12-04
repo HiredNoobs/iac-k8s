@@ -26,6 +26,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: pihole
+        # Its Unbound forwards to Mullvad's DNS (10.64.0.1): left out of lan-deny
+        # (infrastructure/configs/network-policies/lan-deny.yaml).
+        network.hirednoobs.com/lan: allowed
     spec:
       automountServiceAccountToken: false
       affinity:
