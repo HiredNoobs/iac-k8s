@@ -61,7 +61,7 @@ Sites outside the cluster (the NAS, Proxmox) and the stacks not migrated yet are
 
 ## Network policy
 
-Each app's namespace has a ``network-policy.yaml``: a ``NetworkPolicy`` selecting all its pods, so every connection to them is dropped unless a rule allows it (Cilium enforces it; ingress only, connections out aren't restricted). Copy the closest one:
+Each app's namespace has a ``network-policy.yaml``: a ``NetworkPolicy`` selecting all its pods, so every connection to them is dropped unless a rule allows it (Cilium enforces it; ingress only). Connections out are restricted only from the LAN: a pod that needs an address there gets the label ``network.hirednoobs.com/lan: allowed`` (``infrastructure/configs/network-policies/lan-deny.yaml``). Copy the closest one:
 
 - Routed through the Gateway: the Gateway's Envoy (namespace ``envoy-gateway``, label ``gateway.envoyproxy.io/owning-gateway-name: public``) on the pod's port, as in ``apps/base/homepage/network-policy.yaml``.
 - Scraped by vmagent (``prometheus.io/scrape`` or a static target): ``vmagent`` in ``monitoring`` on the metrics port.
