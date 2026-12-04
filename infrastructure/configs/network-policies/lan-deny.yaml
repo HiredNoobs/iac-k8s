@@ -1,11 +1,12 @@
 # Pods can't reach private addresses: the LAN (Proxmox, the NAS, prx-999, the router). Deny only
 # (enableDefaultDeny off), so it changes nothing else for them. A deny beats any allow, so a pod
 # that needs the LAN is left out of the selector: kube-system and flux-system (the cluster and Flux
-# mustn't depend on a policy Flux deploys), pods labelled network.hirednoobs.com/lan: allowed, and
-# Longhorn's instance managers (backups to the NAS; their labels are Longhorn's). In-cluster
-# connections aren't affected: CIDR rules don't match pods or nodes, a Service's address (the
-# Gateway's LoadBalancer one included) is translated to its pods' before the policy applies, and
-# the pods' range is excepted for a new pod's address that a node doesn't know yet.
+# mustn't depend on a policy Flux deploys), longhorn-system (several of Longhorn's pods mount the
+# backup share on the NAS, and their labels are Longhorn's), and pods labelled
+# network.hirednoobs.com/lan: allowed. In-cluster connections aren't affected: CIDR rules don't
+# match pods or nodes, a Service's address (the Gateway's LoadBalancer one included) is translated
+# to its pods' before the policy applies, and the pods' range is excepted for a new pod's address
+# that a node doesn't know yet.
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
@@ -15,13 +16,10 @@ spec:
     matchExpressions:
       - key: k8s:io.kubernetes.pod.namespace
         operator: NotIn
-        values: [kube-system, flux-system]
+        values: [kube-system, flux-system, longhorn-system]
       - key: k8s:network.hirednoobs.com/lan
         operator: NotIn
         values: [allowed]
-      - key: k8s:longhorn.io/component
-        operator: NotIn
-        values: [instance-manager]
   enableDefaultDeny:
     egress: false
     ingress: false
