@@ -10,7 +10,7 @@ spec:
   chart:
     spec:
       chart: reloader
-      version: "2.2.20"
+      version: "2.2.21"
       sourceRef:
         kind: HelmRepository
         name: stakater
@@ -19,8 +19,8 @@ spec:
       # Only the digest is used once it's set, the tag says which version it is.
       repository: stakater/reloader
       # update-pins: image=stakater/reloader
-      tag: v1.4.24
-      digest: sha256:153d944e6e539f7aba3aa18992477268f69038bceff047a2b7128ab6fda54e41
+      tag: v1.4.25
+      digest: sha256:20e9b9442b571d9656067a888726ccf39809bb13b86b16468a5ac73615ecbf71
     reloader:
       # Restarts by changing a pod template annotation rather than adding env vars to the
       # containers, which stays out of the way of Flux's manifests.
