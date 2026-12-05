@@ -32,7 +32,7 @@ Annotate the workloads reading it with ``reloader.stakater.com/auto: "true"``, R
 
 Everything on ``*.hirednoobs.com`` goes through one Gateway, ``public`` in ``gateway`` (``infrastructure/configs/gateway``), run by Envoy Gateway on the kube-vip IP in its ``EnvoyProxy``. Port 80 only redirects to HTTPS, which uses the wildcard certificate.
 
-An app adds its own ``HTTPRoute``:
+An app adds its own ``HTTPRoute``, and its namespace to Envoy Gateway's list (``infrastructure/controllers/envoy-gateway/release.yaml``, lint fails until it's there):
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
