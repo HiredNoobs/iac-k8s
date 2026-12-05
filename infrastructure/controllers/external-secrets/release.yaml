@@ -14,6 +14,10 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: external-secrets
+  # The webhook's certificate comes from cert-manager (below).
+  dependsOn:
+    - name: cert-manager
+      namespace: cert-manager
   install:
     crds: Create
   upgrade:
@@ -30,14 +34,22 @@ spec:
         requests:
           cpu: 10m
           memory: 32Mi
-    certController:
-      image:
-        # update-pins: image=ghcr.io/external-secrets/external-secrets
-        tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
-      resources:
-        requests:
-          cpu: 10m
-          memory: 64Mi
+      # Its certificate from cert-manager: a self-signed Issuer (extraObjects), with cainjector
+      # putting the CA in the webhook configurations. The chart then doesn't deploy its
+      # cert-controller, which reads every Secret in the cluster to manage the certificate.
+      certManager:
+        enabled: true
+        cert:
+          issuerRef:
+            kind: Issuer
+            name: external-secrets-webhook
+    extraObjects:
+      - apiVersion: cert-manager.io/v1
+        kind: Issuer
+        metadata:
+          name: external-secrets-webhook
+        spec:
+          selfSigned: {}
     resources:
       requests:
         cpu: 10m
