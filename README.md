@@ -37,7 +37,7 @@ Clusters are named after their tools-bin context with a ``-`` (``production.core
 - Upstream release manifests (no chart) are vendored unmodified, with their URL and checksum in the kustomization, and changed with patches.
 - Namespaces enforce the ``restricted`` pod security standard (``pod-security.kubernetes.io/enforce``), or ``baseline``/``privileged`` with a comment saying what needs it.
 - Pods that don't use the Kubernetes API set ``automountServiceAccountToken: false``.
-- Admission policies (``infrastructure/configs/admission-policies``) check that workloads have digests and resource requests, and that Services reach the LAN only on a kube-vip LoadBalancer IP. A failure is allowed, and alerted on (KubeAdmissionPolicyViolation).
+- Admission policies (``infrastructure/configs/admission-policies``) check that workloads have digests and resource requests, and that Services reach the LAN only on a kube-vip LoadBalancer IP: a failure is allowed, and alerted on (KubeAdmissionPolicyViolation). Service account token Secrets are refused (and alerted on): they'd give whatever can create Secrets its namespace's tokens.
 - A new controller's CRDs need their schemas added to ``lint.yml`` (download the release's CRDs, pinned by checksum, or pass a vendored manifest, and convert them with ``.forgejo/scripts/crd-schemas.py``), a missing schema fails CI.
 
 ## More

@@ -190,8 +190,8 @@ groups:
         annotations:
           summary: "{{ $labels.resource }} {{ $labels.namespace }}/{{ $labels.name }} fails {{ $labels.policy }}"
           description: >-
-            {{ $labels.message }}, applied by {{ $labels.user }}. Allowed: the policies only
-            record what they would refuse.
+            {{ $labels.message }}, applied by {{ $labels.user }}. Allowed, except
+            service-account-token-secrets' (refused: a long-lived token for a service account).
           runbook: >-
             Fix it where it's deployed from (the manifest, or the HelmRelease's values when it's
             a chart's). Trigger: kubectl -n homepage create deployment policy-test
