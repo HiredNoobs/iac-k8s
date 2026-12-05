@@ -26,13 +26,13 @@ spec:
         key: production/<app>
 ```
 
-Annotate the workloads reading it with ``reloader.stakater.com/auto: "true"``, Reloader restarts them when the secret changes. It only watches the namespaces in its list (``infrastructure/controllers/reloader/release.yaml``): add the app's, lint fails until it's there.
+Annotate the workloads reading it with ``reloader.stakater.com/auto: "true"``, Reloader restarts them when the secret changes. It only watches the namespaces in its list (``infrastructure/controllers/reloader/release.yaml``): add the app's, lint fails until it's there and Reloader's roles are regenerated (``.forgejo/chart-rbac/``, see the README).
 
 ## Routing
 
 Everything on ``*.hirednoobs.com`` goes through one Gateway, ``public`` in ``gateway`` (``infrastructure/configs/gateway``), run by Envoy Gateway on the kube-vip IP in its ``EnvoyProxy``. Port 80 only redirects to HTTPS, which uses the wildcard certificate.
 
-An app adds its own ``HTTPRoute``, and its namespace to Envoy Gateway's list (``infrastructure/controllers/envoy-gateway/release.yaml``, lint fails until it's there):
+An app adds its own ``HTTPRoute``, and its namespace to Envoy Gateway's list (``infrastructure/controllers/envoy-gateway/release.yaml``, lint fails until it's there and Envoy Gateway's roles are regenerated, as for Reloader):
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1

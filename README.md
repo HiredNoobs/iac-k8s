@@ -8,7 +8,7 @@ The upstream is ``git@git.hirednoobs.com:hirednoobs/iac-k8s.git``, every push is
 
 Flux runs in each cluster (``flux-system`` namespace), pulls this repo over SSH with a read-only deploy key and applies it on an interval, pruning whatever was removed. Nothing outside the cluster applies anything: merge to ``master`` and Flux picks it up within ``interval``, or straight away with ``flux reconcile kustomization flux-system --with-source``. Changes made by hand are reverted on the next reconcile, change the repo instead.
 
-CI (``.forgejo/workflows/lint.yml``) only validates, and must pass before a pull request merges: each Flux Kustomization's path is built (every kustomization must be under one) and checked against the Kubernetes and Flux schemas, Vector's config is validated and its unit tests run, and the ATT&CK coverage files and the Investigation dashboard's detection filters match the alert rules. Renovate (the renovate repo) opens a pull request for each new chart, image or tool version, a merge is a deploy.
+CI (``.forgejo/workflows/lint.yml``) only validates, and must pass before a pull request merges: each Flux Kustomization's path is built (every kustomization must be under one) and checked against the Kubernetes and Flux schemas, Vector's config is validated and its unit tests run, the ATT&CK coverage files and the Investigation dashboard's detection filters match the alert rules, Reloader's and Envoy Gateway's namespace lists match the namespaces using them, and the charts' roles match ``.forgejo/chart-rbac/``. Renovate (the renovate repo) opens a pull request for each new chart, image or tool version, a merge is a deploy.
 
 The ``flux`` CLI on the management VM (installed by tools-bin's ``context-setup``) is for the bootstrap, upgrades and troubleshooting (``flux get kustomizations``, ``flux logs``, ``flux suspend``/``resume``).
 
@@ -38,6 +38,7 @@ Clusters are named after their tools-bin context with a ``-`` (``production.core
 - Namespaces enforce the ``restricted`` pod security standard (``pod-security.kubernetes.io/enforce``), or ``baseline``/``privileged`` with a comment saying what needs it.
 - Pods that don't use the Kubernetes API set ``automountServiceAccountToken: false``.
 - Admission policies (``infrastructure/configs/admission-policies``) check that workloads have digests and resource requests, and that Services reach the LAN only on a kube-vip LoadBalancer IP: a failure is allowed, and alerted on (KubeAdmissionPolicyViolation). Service account token Secrets are refused (and alerted on): they'd give whatever can create Secrets its namespace's tokens.
+- Each chart's roles and bindings, as the chart renders them with its release's values (before any postRenderer), are kept in ``.forgejo/chart-rbac/``, and lint fails when they change (a chart upgrade, a values change such as a namespace list): regenerate them with ``.forgejo/scripts/chart-rbac.py`` (its header has the command) and review the diff with the change.
 - A new controller's CRDs need their schemas added to ``lint.yml`` (download the release's CRDs, pinned by checksum, or pass a vendored manifest, and convert them with ``.forgejo/scripts/crd-schemas.py``), a missing schema fails CI.
 
 ## More
