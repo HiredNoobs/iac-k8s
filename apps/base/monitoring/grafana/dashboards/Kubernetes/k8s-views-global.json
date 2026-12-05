@@ -592,16 +592,6 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(kube_configmap_info{cluster=\"$cluster\"})",
-          "interval": "",
-          "legendFormat": "Configmaps",
-          "refId": "K"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
           "expr": "sum(kube_networkpolicy_labels{cluster=\"$cluster\"})",
           "interval": "",
           "legendFormat": "Network Policies",
