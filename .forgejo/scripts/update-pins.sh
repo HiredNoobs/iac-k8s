@@ -32,6 +32,7 @@ declare -A SUMS_FILES=(
   [KUBECONFORM_SHA256]='CHECKSUMS'
   [FLUX_CRD_SCHEMAS_SHA256]='flux_${FLUX_VERSION}_checksums.txt'
   [VECTOR_SHA256]='vector-${VECTOR_VERSION}-SHA256SUMS'
+  [HELM_SHA256]='helm-v${HELM_VERSION}-linux-amd64.tar.gz.sha256sum'
 )
 
 # Vendored manifests: directory, file, image (its tag is the release's, without the v).

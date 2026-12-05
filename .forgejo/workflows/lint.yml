@@ -53,6 +53,10 @@ env:
   # renovate: datasource=github-releases depName=vectordotdev/vector extractVersion=^v(?<version>.+)$
   VECTOR_VERSION: "0.62.0"
   VECTOR_SHA256: "41fd728f007bbac1f5d12e9fcea569879d1fb8819f3b55f62c54173b3bc0a6f9"
+  # Helm, to render the charts' roles (chart-rbac.py).
+  # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
+  HELM_VERSION: "4.3.2"
+  HELM_SHA256: "d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983"
 
 jobs:
   lint:
@@ -116,6 +120,10 @@ jobs:
           echo "${FLUX_CRD_SCHEMAS_SHA256}  /tmp/flux-crd-schemas.tar.gz" | sha256sum -c -
           mkdir -p /tmp/flux-crd-schemas
           tar -xzf /tmp/flux-crd-schemas.tar.gz -C /tmp/flux-crd-schemas
+
+          curl -fsSLo /tmp/helm.tar.gz "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  /tmp/helm.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/helm.tar.gz -C /usr/local/bin --strip-components=1 linux-amd64/helm
 
       # The controllers' CRDs converted to schemas, named like Flux's.
       - name: Controller CRD schemas
@@ -216,7 +224,7 @@ jobs:
           echo "::endgroup::"
 
           # Each Flux Kustomization's path is built the way Flux builds it (flux-paths.py fails if
-          # a kustomization isn't under one). The builds are kept for Namespace lists.
+          # a kustomization isn't under one). The builds are kept for the steps below.
           roots=$(python3 .forgejo/scripts/flux-paths.py)
           mkdir -p /tmp/builds
           for dir in $roots; do
@@ -228,3 +236,7 @@ jobs:
       # Reloader's and Envoy Gateway's namespace lists are the namespaces with something for them.
       - name: Namespace lists
         run: python3 .forgejo/scripts/namespace-lists.py /tmp/builds/*.yaml
+
+      # The charts' roles and bindings are what's stored in .forgejo/chart-rbac/.
+      - name: Chart RBAC
+        run: python3 .forgejo/scripts/chart-rbac.py --check /tmp/builds/*.yaml
