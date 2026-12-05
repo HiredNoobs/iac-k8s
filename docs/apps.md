@@ -26,7 +26,7 @@ spec:
         key: production/<app>
 ```
 
-Annotate the workloads reading it with ``reloader.stakater.com/auto: "true"``, Reloader restarts them when the secret changes.
+Annotate the workloads reading it with ``reloader.stakater.com/auto: "true"``, Reloader restarts them when the secret changes. It only watches the namespaces in its list (``infrastructure/controllers/reloader/release.yaml``): add the app's, lint fails until it's there.
 
 ## Routing
 

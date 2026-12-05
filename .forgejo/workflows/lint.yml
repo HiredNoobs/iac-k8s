@@ -216,10 +216,15 @@ jobs:
           echo "::endgroup::"
 
           # Each Flux Kustomization's path is built the way Flux builds it (flux-paths.py fails if
-          # a kustomization isn't under one).
+          # a kustomization isn't under one). The builds are kept for Namespace lists.
           roots=$(python3 .forgejo/scripts/flux-paths.py)
+          mkdir -p /tmp/builds
           for dir in $roots; do
             echo "::group::$dir"
-            kustomize build "$dir" | kubeconform_ -
+            kustomize build "$dir" | tee "/tmp/builds/$(echo "$dir" | tr / -).yaml" | kubeconform_ -
             echo "::endgroup::"
           done
+
+      # Reloader's namespace list is the namespaces with workloads annotated for it.
+      - name: Namespace lists
+        run: python3 .forgejo/scripts/namespace-lists.py /tmp/builds/*.yaml
