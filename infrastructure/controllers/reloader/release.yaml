@@ -33,6 +33,7 @@ spec:
         - advisory-map
         - authelia
         - contentbot
+        - envoy-gateway
         - homepage
         - lldap
         - mealie
