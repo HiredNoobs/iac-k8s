@@ -1,0 +1,16 @@
+# The operator's role in rabbitmq only, instead of upstream's ClusterRoleBinding: every topology
+# object and its Secrets are there, and it watches no other namespace (OPERATOR_SCOPE_NAMESPACE in
+# kustomization.yaml). On a new cluster this applies once apps has created rabbitmq.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: messaging-topology-manager-rolebinding
+  namespace: rabbitmq
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: messaging-topology-manager-role
+subjects:
+  - kind: ServiceAccount
+    name: messaging-topology-operator
+    namespace: rabbitmq-system
