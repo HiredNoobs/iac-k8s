@@ -674,6 +674,29 @@ subjects:
 ---
 kind: Role
 metadata:
+  name: cert-manager-cainjector:leaderelection
+  namespace: cert-manager
+rules:
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  resourceNames:
+  - cert-manager-cainjector-leader-election
+  - cert-manager-cainjector-leader-election-core
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - create
+---
+kind: Role
+metadata:
   name: cert-manager-webhook:dynamic-serving
   namespace: cert-manager
 rules:
@@ -697,31 +720,8 @@ rules:
 ---
 kind: Role
 metadata:
-  name: cert-manager-cainjector:leaderelection
-  namespace: kube-system
-rules:
-- apiGroups:
-  - coordination.k8s.io
-  resources:
-  - leases
-  resourceNames:
-  - cert-manager-cainjector-leader-election
-  - cert-manager-cainjector-leader-election-core
-  verbs:
-  - get
-  - update
-  - patch
-- apiGroups:
-  - coordination.k8s.io
-  resources:
-  - leases
-  verbs:
-  - create
----
-kind: Role
-metadata:
   name: cert-manager:leaderelection
-  namespace: kube-system
+  namespace: cert-manager
 rules:
 - apiGroups:
   - coordination.k8s.io
@@ -742,6 +742,19 @@ rules:
 ---
 kind: RoleBinding
 metadata:
+  name: cert-manager-cainjector:leaderelection
+  namespace: cert-manager
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cert-manager-cainjector:leaderelection
+subjects:
+- kind: ServiceAccount
+  name: cert-manager-cainjector
+  namespace: cert-manager
+---
+kind: RoleBinding
+metadata:
   name: cert-manager-webhook:dynamic-serving
   namespace: cert-manager
 roleRef:
@@ -755,21 +768,8 @@ subjects:
 ---
 kind: RoleBinding
 metadata:
-  name: cert-manager-cainjector:leaderelection
-  namespace: kube-system
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: cert-manager-cainjector:leaderelection
-subjects:
-- kind: ServiceAccount
-  name: cert-manager-cainjector
-  namespace: cert-manager
----
-kind: RoleBinding
-metadata:
   name: cert-manager:leaderelection
-  namespace: kube-system
+  namespace: cert-manager
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role

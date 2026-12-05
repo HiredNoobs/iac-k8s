@@ -24,6 +24,10 @@ spec:
     global:
       rbac:
         aggregateClusterRoles: false
+      # The controller's and cainjector's leader-election leases in cert-manager rather than the
+      # chart's kube-system, so it holds no role there.
+      leaderElection:
+        namespace: cert-manager
     # DNS-01's check that the TXT record is visible, over DNS-over-HTTPS: the LAN intercepts
     # DNS (port 53) to any server and answers locally, so the authoritative servers can't be
     # asked directly. 1.1.1.1 sees Cloudflare's own zones straight away.
