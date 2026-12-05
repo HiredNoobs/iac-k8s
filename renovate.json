@@ -159,7 +159,7 @@
     },
     {
       "matchPackageNames": ["kube-vip", "plndr/kube-vip"],
-      "prBodyNotes": ["After: the LoadBalancer Services keep their IPs (`kubectl get svc -A | grep LoadBalancer`), and the Gateway and Pi-hole's DNS answer on them."]
+      "prBodyNotes": ["Before: kube-vip's role is narrowed to the API calls it makes (the postRenderer in its release.yaml), check the new version's against it. After: the LoadBalancer Services keep their IPs (`kubectl get svc -A | grep LoadBalancer`), and the Gateway and Pi-hole's DNS answer on them; PodRequestForbidden quiet."]
     },
     {
       "matchPackageNames": ["timberio/vector", "vectordotdev/vector", "docker.io/library/alpine", "docker.io/library/python"],

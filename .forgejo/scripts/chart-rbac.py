@@ -5,7 +5,7 @@
 # its values, hooks included, before any postRenderer), keeping the ClusterRoles, Roles and their
 # bindings. Lint fails when they differ from what's stored, so a change to what a controller is
 # granted (a chart upgrade, a values change) can't merge unseen, and a role replaced by a
-# postRenderer (cert-manager's challenges controller's) gets compared with upstream's new one.
+# postRenderer gets compared with upstream's new one.
 #
 # Regenerate after such a change and review the diff with it, from the repo's root, with helm (the
 # version lint.yml pins, HELM_VERSION) and kustomize:

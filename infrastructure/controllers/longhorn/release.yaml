@@ -152,3 +152,12 @@ spec:
                 template:
                   spec:
                     automountServiceAccountToken: false
+          # cluster-admin for the support bundle manager, which only runs when someone generates a
+          # support bundle (for Longhorn's issue tracker), and gathers the whole cluster's state.
+          # Without it generating one fails; bind it by hand for that, then remove it.
+          - patch: |
+              $patch: delete
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: ClusterRoleBinding
+              metadata:
+                name: longhorn-support-bundle

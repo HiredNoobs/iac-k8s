@@ -52,3 +52,47 @@ spec:
         memory: 32Mi
       limits:
         memory: 128Mi
+  # The chart's role covers every mode (control plane, BGP, egress, WireGuard, node labels). In
+  # this one kube-vip (v1.3.2, from its source) only watches Services and their EndpointSlices,
+  # updates the Services and their status, and holds each Service's lease (kubevip-<service>, in
+  # the Service's namespace): no nodes, pods, Endpoints or Secrets (the chart's Role, for WireGuard
+  # keys). Its SIGUSR1 debug dump fails (it lists EndpointSlices). Check a new mode or version
+  # against its source again.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: ClusterRole
+              name: kube-vip
+            patch: |
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: ClusterRole
+              metadata:
+                name: kube-vip
+              rules:
+                - apiGroups: [""]
+                  resources: ["services"]
+                  verbs: ["get", "list", "watch", "update"]
+                - apiGroups: [""]
+                  resources: ["services/status"]
+                  verbs: ["update"]
+                - apiGroups: ["discovery.k8s.io"]
+                  resources: ["endpointslices"]
+                  verbs: ["watch"]
+                - apiGroups: ["coordination.k8s.io"]
+                  resources: ["leases"]
+                  verbs: ["get", "list", "create", "update"]
+          - patch: |
+              $patch: delete
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: Role
+              metadata:
+                name: kube-vip
+                namespace: kube-vip
+          - patch: |
+              $patch: delete
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: RoleBinding
+              metadata:
+                name: kube-vip
+                namespace: kube-vip
