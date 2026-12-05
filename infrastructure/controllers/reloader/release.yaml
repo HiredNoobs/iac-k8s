@@ -25,6 +25,26 @@ spec:
       # Restarts by changing a pod template annotation rather than adding env vars to the
       # containers, which stays out of the way of Flux's manifests.
       reloadStrategy: annotations
+      # A Role in each of these namespaces (and its own) instead of a ClusterRole: it patches
+      # workloads and reads Secrets only where something is annotated for it. Lint checks the
+      # list against the annotations (.forgejo/scripts/namespace-lists.py).
+      watchGlobally: false
+      namespaces:
+        - advisory-map
+        - authelia
+        - contentbot
+        - homepage
+        - lldap
+        - mealie
+        - monitoring
+        - pihole
+        - rabbitmq
+        - redis
+        - rsyslog
+        - vector
+      # Nothing annotated is a Job or CronJob.
+      ignoreJobs: true
+      ignoreCronJobs: true
       readOnlyRootFileSystem: true
       deployment:
         # The chart already sets the pod's (non-root, RuntimeDefault), this is the rest of the
