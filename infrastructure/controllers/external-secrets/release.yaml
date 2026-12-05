@@ -49,3 +49,7 @@ spec:
     # Vault's Kubernetes auth reviews ESO's token with that same token (no long-lived reviewer
     # token in Vault), which needs the TokenReview API.
     systemAuthDelegator: true
+    # Tokens only for its own service account (token-request.yaml): the chart's rule allows any
+    # service account's, Flux's included.
+    rbac:
+      serviceAccountTokenCreate: false
