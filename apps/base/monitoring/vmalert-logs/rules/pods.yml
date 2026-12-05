@@ -1,0 +1,41 @@
+# Every pod's log (apps/base/vector/config/collector/pods.yaml), whatever its format.
+#
+# Each group's interval is also the window its queries count over.
+groups:
+  - name: pods
+    type: vlogs
+    interval: 5m
+    rules:
+      # A pod's API request refused by RBAC, as the client logs it (client-go's "<resource> is
+      # forbidden: User ... cannot ..."), in the message or in its error field (error.message). The
+      # audit log has the refusals of people and apps (KubeForbiddenBurst) but not the controllers'
+      # reads, which its policy leaves out: a controller missing a permission it uses shows only
+      # here, and often keeps running without it.
+      - alert: PodRequestForbidden
+        expr: >-
+          -event.dataset:in("kubernetes.audit", "kubernetes.event")
+          (_msg:"is forbidden: User" or error.message:"is forbidden: User")
+          | format "<_msg>" as denial
+          | format if (error.message:"is forbidden: User") "<error.message>" as denial
+          | extract 'User "<user>" cannot <verb> resource "<resource>"' from denial
+          | copy kubernetes.namespace as namespace
+          | stats by (namespace, user, verb, resource) count() as lines
+        labels:
+          severity: warning
+          source: pods
+        annotations:
+          summary: "{{ $labels.user }} can't {{ $labels.verb }} {{ $labels.resource }} ({{ $value }} lines in {{ $labels.namespace }} in 5 minutes)"
+          description: >-
+            A pod in {{ $labels.namespace }} is refused an API request it makes. Usually a role
+            narrowed too far, or a chart upgrade or values change that needs more than the role
+            grants; the pod may keep running and silently stop doing that part of its job.
+          runbook: >-
+            The lines: {kubernetes.namespace="{{ $labels.namespace }}"} ("is forbidden: User" or
+            error.message:"is forbidden: User"). Grant it where the role comes from (the chart's
+            values, the release's postRenderer patch, or the manifest), regenerate
+            .forgejo/chart-rbac/ for a chart, and check with kubectl auth can-i --as=<user>.
+            Trigger: kubectl -n vector run forbidden-test --restart=Never --image=alpine:3.24 --
+            sh -c 'echo "secrets is forbidden: User \"system:serviceaccount:vector:test\" cannot
+            list resource \"secrets\" in API group \"\" at the cluster scope"; sleep 60' (also
+            raises KubeWorkloadChangeOutsideFlux), then kubectl -n vector delete pod
+            forbidden-test.

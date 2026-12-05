@@ -20,6 +20,7 @@ configMapGenerator:
       - rules/journald.yml
       - rules/kube-audit.yml
       - rules/lldap.yml
+      - rules/pods.yml
       - rules/redis.yml
       - rules/router.yml
       - rules/threat-intel.yml
