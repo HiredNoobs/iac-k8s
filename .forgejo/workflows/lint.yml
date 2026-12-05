@@ -225,6 +225,6 @@ jobs:
             echo "::endgroup::"
           done
 
-      # Reloader's namespace list is the namespaces with workloads annotated for it.
+      # Reloader's and Envoy Gateway's namespace lists are the namespaces with something for them.
       - name: Namespace lists
         run: python3 .forgejo/scripts/namespace-lists.py /tmp/builds/*.yaml

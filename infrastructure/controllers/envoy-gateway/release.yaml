@@ -38,6 +38,26 @@ spec:
         # Backend: upstreams outside the cluster (the NAS, Proxmox), or reached by DNS name.
         extensionApis:
           enableBackend: true
+        # A Role in each of these namespaces instead of a ClusterRole: it reads Secrets,
+        # ConfigMaps and Services only where there are Gateway API or Envoy Gateway objects (its
+        # own namespace has its own Role). Lint checks the list against those objects
+        # (.forgejo/scripts/namespace-lists.py).
+        provider:
+          kubernetes:
+            watch:
+              type: Namespaces
+              namespaces:
+                - advisory-map
+                - authelia
+                - gateway
+                - homepage
+                - lldap
+                - mealie
+                - monitoring
+                - pihole
+                - rabbitmq
+                - vaultwarden
+                - vector
         # At info the controller logs every reconcile ("reconciling gateways", "processing ...
         # Secret": ~30k lines a day); warnings and errors are what's worth keeping.
         logging:
