@@ -95,6 +95,45 @@ groups:
             hand if it isn't wanted. Trigger: kubectl create rolebinding siem-test
             --clusterrole=view --user=nobody -n homepage, then delete it.
 
+      # Talos' bootstrap token (kube-system/bootstrap-token-<id>) joins a node: a certificate
+      # request made as system:bootstrap:<id> is approved automatically into a node identity, and
+      # the kubelet then creates its Node. What reads every Secret (ESO, cert-manager, Longhorn) can
+      # read the token, and deleting it doesn't last: Talos puts it back at every Kubernetes
+      # upgrade. Nodes join only when added or rebuilt. Successful creates only: a restarting
+      # kubelet tries to create its Node and gets AlreadyExists.
+      - alert: KubeNodeBootstrap
+        expr: >-
+          {event.dataset="kubernetes.audit"} event.action:=create http.response.status_code:<300 -url.query:~"dryRun="
+          (orchestrator.resource.type:=nodes
+          or (orchestrator.resource.type:=certificatesigningrequests
+          (user.name:~"^system:bootstrap:" or Orchestrator.Audit.ImpersonatedUser.Username:~"^system:bootstrap:")))
+          | copy user.name as user, source.ip as remote_ip, orchestrator.resource.type as resource,
+          orchestrator.resource.name as name
+          | stats by (user, remote_ip, resource, name) count() as requests
+        labels:
+          severity: critical
+          source: kube-audit
+          mitre_tactic: privilege-escalation
+          mitre_technique: T1078
+        annotations:
+          summary: "{{ $labels.user }} created {{ $labels.resource }} {{ $labels.name }} from {{ $labels.remote_ip }}"
+          description: >-
+            A node joined the cluster, or a certificate request was made with the bootstrap
+            token. Expected only while adding or rebuilding a node; otherwise the token is being
+            used to get a node's credentials (and with them the Secrets and service account
+            tokens of the pods scheduled on it).
+          runbook: >-
+            If no node was being added or rebuilt: kubectl get nodes and kubectl get csr (who asked
+            for which node name, and from where: source.ip). Delete an unknown Node and deny or
+            delete its CSRs. A certificate already issued can't be revoked, it stays valid until it
+            expires: rotating the cluster's CA is the only way to end it sooner. Trigger, a request
+            nothing approves: printf 'apiVersion: certificates.k8s.io/v1\nkind: CertificateSigningRequest\nmetadata:
+            {name: siem-test}\nspec: {signerName: kubernetes.io/kube-apiserver-client, usages:
+            [client auth], request: %s}\n' "$(openssl req -new -newkey ec -pkeyopt
+            ec_paramgen_curve:prime256v1 -nodes -keyout /dev/null -subj /CN=siem-test 2>/dev/null
+            | base64 -w0)" | kubectl create --as=system:bootstrap:siemtest
+            --as-group=system:bootstrappers:nodes -f -, then kubectl delete csr siem-test.
+
       # Anything but the control plane and the controllers that manage workloads (Reloader
       # restarts them, Envoy Gateway runs its proxies, Longhorn its managers).
       - alert: KubeWorkloadChangeOutsideFlux
