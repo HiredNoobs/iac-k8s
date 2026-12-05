@@ -20,6 +20,7 @@ resources:
   # sha256 6203b7216bbb76aa6eeedc8ee3d07e4750b8ed66c9498346e6098be9a89c309e. Not upgraded with the
   # operator, only if a release needs a newer version.
   - rabbitmqclusters-crd.yaml
+  - manager-rolebinding.yaml
 # rabbitmq-ca's certificate (public, not a secret), so the operator trusts RabbitMQ's management
 # API over HTTPS. Committed rather than synced from Vault: an ExternalSecret here would need ESO's
 # CRDs before this could apply. A change renames the ConfigMap, which rolls the operator.
@@ -47,6 +48,13 @@ patches:
       - op: add
         path: /metadata/annotations/kustomize.toolkit.fluxcd.io~1prune
         value: disabled
+  # Replaced by manager-rolebinding.yaml.
+  - patch: |
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: messaging-topology-manager-rolebinding
+      $patch: delete
   - patch: |
       apiVersion: apps/v1
       kind: Deployment
@@ -59,6 +67,10 @@ patches:
             containers:
               - name: manager
                 image: rabbitmqoperator/messaging-topology-operator:1.20.6@sha256:81a514ceff7eb4cf02cd7aacacdfcde7585599e646814db6676e7316e88c8b31
+                # Watches only rabbitmq (manager-rolebinding.yaml).
+                env:
+                  - name: OPERATOR_SCOPE_NAMESPACE
+                    value: rabbitmq
                 # Upstream requests 300m, far more than it uses here.
                 resources:
                   requests:
