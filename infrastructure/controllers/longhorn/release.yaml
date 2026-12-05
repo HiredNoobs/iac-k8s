@@ -161,3 +161,31 @@ spec:
               kind: ClusterRoleBinding
               metadata:
                 name: longhorn-support-bundle
+          # Longhorn's service account (managers, CSI plugin, upgrade jobs), narrowed to what it
+          # uses here:
+          # - Secrets only in longhorn-system (its Role): other namespaces' are read only for
+          #   encrypted volumes and backing images, neither used;
+          # - Nodes read-only (they take Secrets' place in the read rule): nothing writes them;
+          # - CRDs and RBAC read-only: only a system restore writes them (a system backup lists
+          #   them). Grant the chart's rules by hand for a restore, then remove them.
+          # Rules are found by their index in the chart's order, checked by a test op first: a
+          # reordered chart fails the release rather than patching the wrong rule.
+          - target:
+              kind: ClusterRole
+              name: longhorn-role
+            patch: |
+              - {op: test, path: /rules/0/resources, value: [customresourcedefinitions]}
+              - {op: replace, path: /rules/0/verbs, value: [get, list]}
+              - {op: test, path: /rules/2/verbs, value: [get, list, watch]}
+              - {op: test, path: /rules/2/resources/0, value: secrets}
+              - {op: replace, path: /rules/2/resources/0, value: nodes}
+              - {op: test, path: /rules/3/resources/4, value: nodes}
+              - {op: remove, path: /rules/3/resources/4}
+              - {op: test, path: /rules/19/resources, value: [clusterrolebindings, clusterroles]}
+              - {op: replace, path: /rules/19/verbs, value: [get, list, watch]}
+          - target:
+              kind: Role
+              name: longhorn
+            patch: |
+              - {op: test, path: /rules/5/resources, value: [roles, rolebindings]}
+              - {op: replace, path: /rules/5/verbs, value: [get, list, watch]}

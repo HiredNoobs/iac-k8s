@@ -97,10 +97,10 @@ groups:
 
       # Talos' bootstrap token (kube-system/bootstrap-token-<id>) joins a node: a certificate
       # request made as system:bootstrap:<id> is approved automatically into a node identity, and
-      # the kubelet then creates its Node. What reads every Secret (ESO, cert-manager, Longhorn) can
-      # read the token, and deleting it doesn't last: Talos puts it back at every Kubernetes
-      # upgrade. Nodes join only when added or rebuilt. Successful creates only: a restarting
-      # kubelet tries to create its Node and gets AlreadyExists.
+      # the kubelet then creates its Node. What reads every Secret (ESO, cert-manager) can read the
+      # token, and deleting it doesn't last: Talos puts it back at every Kubernetes upgrade. Nodes
+      # join only when added or rebuilt. Successful creates only: a restarting kubelet tries to
+      # create its Node and gets AlreadyExists.
       - alert: KubeNodeBootstrap
         expr: >-
           {event.dataset="kubernetes.audit"} event.action:=create http.response.status_code:<300 -url.query:~"dryRun="
