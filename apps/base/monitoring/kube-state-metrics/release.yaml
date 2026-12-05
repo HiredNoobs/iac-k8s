@@ -36,6 +36,9 @@ spec:
         memory: 64Mi
       limits:
         memory: 256Mi
+    # The Secrets collector reads every Secret in the cluster, contents included, for metrics about
+    # the Secrets themselves (kube_secret_*). Without it the chart grants no access to Secrets.
+    collectorsExclude: [secrets]
     rbac:
       extraRules:
         - apiGroups:
