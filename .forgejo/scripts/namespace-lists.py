@@ -4,7 +4,8 @@
 # access only to the namespaces in its list: one missing is that controller silently ignoring what's
 # there, one too many is access nothing uses. The lists are exactly:
 # - Reloader's (infrastructure/controllers/reloader/release.yaml): the namespaces with a
-#   Deployment, StatefulSet or DaemonSet annotated for it.
+#   Deployment, StatefulSet or DaemonSet annotated for it, or a HelmRelease whose values set such
+#   an annotation (on a chart's workload, in the release's namespace).
 # - Envoy Gateway's (infrastructure/controllers/envoy-gateway/release.yaml): the namespaces with
 #   Gateway API or Envoy Gateway objects. A reference into another namespace lands on one of
 #   those too: the Gateway's, or one with a ReferenceGrant.
@@ -22,9 +23,23 @@ WORKLOADS = {"Deployment", "StatefulSet", "DaemonSet"}
 GATEWAY_GROUPS = {"gateway.networking.k8s.io", "gateway.envoyproxy.io"}
 
 
+def keys(tree) -> set[str]:
+    """Every mapping key in a YAML tree."""
+    if isinstance(tree, dict):
+        return set(tree).union(*map(keys, tree.values()))
+    if isinstance(tree, list):
+        return set().union(*map(keys, tree))
+    return set()
+
+
 def for_reloader(doc: dict) -> bool:
-    annotations = doc["metadata"].get("annotations", {})
-    return doc["kind"] in WORKLOADS and any("reloader.stakater.com/" in key for key in annotations)
+    if doc["kind"] in WORKLOADS:
+        annotations = doc["metadata"].get("annotations", {})
+    elif doc["kind"] == "HelmRelease":
+        annotations = keys(doc["spec"].get("values", {}))
+    else:
+        return False
+    return any("reloader.stakater.com/" in key for key in annotations)
 
 
 def for_envoy_gateway(doc: dict) -> bool:

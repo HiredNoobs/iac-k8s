@@ -53,3 +53,19 @@ spec:
     # service account's, Flux's included.
     rbac:
       serviceAccountTokenCreate: false
+      # Nothing is bound to the built-in view, edit or admin roles.
+      aggregateToView: false
+      aggregateToEdit: false
+      aggregateToAdmin: false
+    # Only ExternalSecrets, SecretStores and ClusterSecretStores are used. The other kinds are off
+    # with their CRDs (the chart needs both), which takes namespaces update and ExternalSecret and
+    # PushSecret create cluster-wide out of its role.
+    processClusterExternalSecret: false
+    processClusterPushSecret: false
+    processPushSecret: false
+    processClusterGenerator: false
+    crds:
+      createClusterExternalSecret: false
+      createClusterPushSecret: false
+      createPushSecret: false
+      createClusterGenerator: false

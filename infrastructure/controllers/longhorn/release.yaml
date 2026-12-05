@@ -139,3 +139,16 @@ spec:
                     disableRevisionCounter: "true"
                     dataEngine: "v1"
                     backupTargetName: "default"
+          # The UI only serves its pages and proxies to longhorn-backend, it doesn't call the API.
+          - target:
+              kind: Deployment
+              name: longhorn-ui
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: longhorn-ui
+              spec:
+                template:
+                  spec:
+                    automountServiceAccountToken: false

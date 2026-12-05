@@ -26,6 +26,10 @@ spec:
         envoyGateway:
           image: docker.io/envoyproxy/gateway:v1.10.0@sha256:c2243d43518bed91d3ed8c2db849a4b7a14ac9b96eb019f2ab104bb1ca8572b1
     deployment:
+      # The chart doesn't roll the controller when its config (below) changes, and a running one
+      # keeps the old config: Reloader rolls it.
+      annotations:
+        configmap.reloader.stakater.com/reload: envoy-gateway-config
       envoyGateway:
         resources:
           requests:
@@ -33,6 +37,10 @@ spec:
             memory: 128Mi
           limits:
             memory: 1024Mi
+    # Labels pods with their node's zone for zone-aware routing, which nothing here uses. It
+    # patches pods in every watched namespace.
+    topologyInjector:
+      enabled: false
     config:
       envoyGateway:
         # Backend: upstreams outside the cluster (the NAS, Proxmox), or reached by DNS name.
