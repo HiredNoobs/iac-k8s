@@ -1,3 +1,29 @@
+# kube-apiserver to longhorn-manager's webhooks (9501 conversion, 9502 admission; as remote-node
+# too, kustomization.yaml). The chart's policy allows those ports only to managers labelled
+# longhorn.io/admission-webhook, a label each manager adds to its own pod once its webhook is up.
+# kube-apiserver calls it as soon as the label is on, before Cilium's policy covers the pod's new
+# labels, so a restarted manager's first ~30 s of webhook calls are dropped (failurePolicy Fail:
+# the writes fail). This covers every manager from its start.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ingress
+  namespace: longhorn-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app: longhorn-manager
+  ingress:
+    - fromEntities:
+        - kube-apiserver
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9501"
+              protocol: TCP
+            - port: "9502"
+              protocol: TCP
+---
 # Learning what Longhorn connects to: every connection is allowed, and its DNS goes through the
 # Cilium agents' proxy, so Hubble records each name it looks up (exported to VictoriaLogs,
 # infrastructure/controllers/cilium/release.yaml).
