@@ -7,8 +7,8 @@
 # granted (a chart upgrade, a values change) can't merge unseen, and a role replaced by a
 # postRenderer gets compared with upstream's new one.
 #
-# Regenerate after such a change and review the diff with it, from the repo's root, with helm (the
-# version lint.yml pins, HELM_VERSION) and kustomize:
+# Regenerate after such a change and review the diff with it, from the repo's root, with helm and
+# kustomize at the versions lint.yml pins (tools-bin's context-setup installs them):
 #   for dir in $(python3 .forgejo/scripts/flux-paths.py); do kustomize build "$dir"; echo ---; done |
 #     python3 .forgejo/scripts/chart-rbac.py /dev/stdin
 #
