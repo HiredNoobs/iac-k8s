@@ -40,6 +40,44 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      # The plugins on the data volume are exactly those in PLUGINS, at their versions: each is
+      # installed (from grafana.com) when it's missing or at another version, anything else is
+      # removed. Grafana's own (Prometheus among them) come with the image. A failed install stops
+      # the pod starting.
+      initContainers:
+        - name: plugins
+          image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              dir=/var/lib/grafana/plugins
+              mkdir -p "$dir"
+              for path in $(find "$dir" -mindepth 1 -maxdepth 1); do
+                case " $PLUGINS " in
+                  *" ${path##*/}@"*) ;;
+                  *) echo "Removing ${path##*/}"; rm -rf "$path" ;;
+                esac
+              done
+              for plugin in $PLUGINS; do
+                id="${plugin%@*}"
+                version="${plugin#*@}"
+                if ! grep -Eqs "\"version\": *\"$version\"" "$dir/$id/plugin.json"; then
+                  rm -rf "${dir:?}/$id"
+                  grafana cli --pluginsDir "$dir" plugins install "$id" "$version"
+                fi
+              done
+          env:
+            - name: PLUGINS
+              value: victoriametrics-logs-datasource@0.34.0 marcusolsson-dynamictext-panel@6.3.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/grafana
       containers:
         - name: grafana
           image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
@@ -84,9 +122,10 @@ spec:
               value: /etc/grafana/dashboards/Overview/overview.json
             - name: GF_DASHBOARDS_MIN_REFRESH_INTERVAL
               value: 30s
-            # Installed on start (into the data volume) when missing, pinned like everything else.
-            - name: GF_PLUGINS_PREINSTALL
-              value: victoriametrics-logs-datasource@0.34.0,marcusolsson-dynamictext-panel@6.3.0
+            # Grafana installs no plugins: its preinstall adds its own default list, unpinned and
+            # updated to the latest at every start. The plugins init container installs ours.
+            - name: GF_PLUGINS_PREINSTALL_DISABLED
+              value: "true"
             # Logins through Authelia (OIDC, client `grafana` in apps/base/authelia). Only members
             # of `admins`, as Grafana server admins; the role is set again at every login, so a
             # change in LLDAP applies at the next one. Anyone else is refused.
@@ -160,7 +199,6 @@ spec:
               path: /api/health
               port: https
               scheme: HTTPS
-            # Plugins are installed before it starts listening.
             initialDelaySeconds: 60
             periodSeconds: 30
             failureThreshold: 3
