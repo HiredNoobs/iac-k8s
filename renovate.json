@@ -106,6 +106,14 @@
       "groupName": "victoriametrics"
     },
     {
+      "matchPackageNames": ["helm/helm"],
+      "prBodyNotes": ["[tools-bin's PR](https://github.com/HiredNoobs/tools-bin/pulls?q=is%3Apr+helm%2Fhelm) bumps the CLI (`HELM_VERSION` in `context-setup`, for regenerating `.forgejo/chart-rbac/`): merge it with this one."]
+    },
+    {
+      "matchPackageNames": ["kubernetes-sigs/kustomize"],
+      "prBodyNotes": ["[tools-bin's PR](https://github.com/HiredNoobs/tools-bin/pulls?q=is%3Apr+kubernetes-sigs%2Fkustomize) bumps the CLI (`KUSTOMIZE_VERSION` in `context-setup`, for regenerating `.forgejo/chart-rbac/`): merge it with this one."]
+    },
+    {
       "matchPackageNames": ["fluxcd/flux2"],
       "groupName": "flux",
       "prBodyNotes": ["[tools-bin's PR](https://github.com/HiredNoobs/tools-bin/pulls?q=is%3Apr+fluxcd%2Fflux2) bumps the CLI (`FLUX_VERSION` in `context-setup`): merge it with this one."]
@@ -139,7 +147,7 @@
     },
     {
       "matchPackageNames": ["longhorn"],
-      "prBodyNotes": ["Before: Longhorn's role is narrowed by patches that test each rule's place first (the postRenderer in its release.yaml): check the Chart RBAC diff against them, a moved rule fails the release. Grafana Storage → Longhorn shows no degraded or faulted volumes and every node schedulable (`kubectl -n longhorn-system get volumes.longhorn.io,nodes.longhorn.io`), then `deployment longhorn_backup`. After: the same, and each volume's engine moving to the new version (`kubectl -n longhorn-system get volumes.longhorn.io -o custom-columns=NAME:.metadata.name,IMAGE:.status.currentImage`), PodRequestForbidden quiet."]
+      "prBodyNotes": ["Before: Longhorn's role is narrowed by patches that test each rule's place first (the postRenderer in its release.yaml): check the Chart RBAC diff against them, a moved rule fails the release. Grafana Storage → Longhorn shows no degraded or faulted volumes and every node schedulable (`kubectl -n longhorn-system get volumes.longhorn.io,nodes.longhorn.io`), then a system backup with tools-bin's `deployment longhorn_backup`. After: the same, and each volume's engine moving to the new version (`kubectl -n longhorn-system get volumes.longhorn.io -o custom-columns=NAME:.metadata.name,IMAGE:.status.currentImage`), PodRequestForbidden quiet."]
     },
     {
       "matchPackageNames": ["fluxcd/flux2"],

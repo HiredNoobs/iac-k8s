@@ -71,8 +71,8 @@ spec:
   # The challenges role without the HTTP-01 solver's writes (pods, Services, Ingresses and
   # HTTPRoutes in any namespace: a pod in flux-system could run as Flux); the issuers use DNS-01.
   # Its reads stay, the controller's informers watch those whichever solver is used. These are the
-  # chart's rules (v1.21.3) less those writes and its OpenShift and duplicate ones: check them
-  # against its templates/rbac.yaml after an upgrade.
+  # chart's rules (v1.21.3) less those writes and its OpenShift and duplicate ones. An upgrade that
+  # changes the chart's role fails lint's Chart RBAC check: carry its diff over to these.
   postRenderers:
     - kustomize:
         patches:
