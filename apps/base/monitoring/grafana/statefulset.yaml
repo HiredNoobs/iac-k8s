@@ -56,10 +56,19 @@ spec:
                   key: GRAFANA_ADMIN_PASS
             - name: GF_LOG_CONSOLE_FORMAT
               value: json
-            # The plugin update checker's feature flag lookups (info), and unified search's
-            # manifest watcher, which warns on every poll that it found no manifests.
+            # Unified search's manifest watcher, which warns on every poll that it found no manifests.
             - name: GF_LOG_FILTERS
-              value: plugins.update.checker:warn search-manifest-watcher:error
+              value: search-manifest-watcher:error
+            # Nothing sent to Grafana Labs or Gravatar: no usage statistics, no version or plugin
+            # update checks (upgrades come from Renovate), no profile pictures.
+            - name: GF_ANALYTICS_REPORTING_ENABLED
+              value: "false"
+            - name: GF_ANALYTICS_CHECK_FOR_UPDATES
+              value: "false"
+            - name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES
+              value: "false"
+            - name: GF_SECURITY_DISABLE_GRAVATAR
+              value: "true"
             - name: GF_SERVER_PROTOCOL
               value: https
             - name: GF_SERVER_HTTP_PORT

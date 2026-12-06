@@ -27,6 +27,11 @@ telemetry:
 
 theme: 'auto'
 
+# No clock check at startup: the clock is the node's, which Talos keeps in sync. The check asks
+# time.cloudflare.com, and Authelia doesn't start when it can't reach it.
+ntp:
+  disable_startup_check: true
+
 totp:
   issuer: 'hirednoobs.com'
 
