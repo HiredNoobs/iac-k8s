@@ -38,7 +38,7 @@
       "datasourceTemplate": "docker"
     },
     {
-      "description": "Grafana's plugins (GF_PLUGINS_PREINSTALL)",
+      "description": "Grafana's plugins (its plugins init container)",
       "customType": "regex",
       "managerFilePatterns": ["/^apps/base/monitoring/grafana/statefulset\\.yaml$/"],
       "matchStrings": ["(?<depName>victoriametrics-logs-datasource)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
@@ -47,7 +47,7 @@
       "extractVersionTemplate": "^v(?<version>.+)$"
     },
     {
-      "description": "Grafana's plugins (GF_PLUGINS_PREINSTALL)",
+      "description": "Grafana's plugins (its plugins init container)",
       "customType": "regex",
       "managerFilePatterns": ["/^apps/base/monitoring/grafana/statefulset\\.yaml$/"],
       "matchStrings": ["(?<depName>marcusolsson-dynamictext-panel)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
