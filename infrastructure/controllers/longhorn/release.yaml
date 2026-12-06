@@ -175,7 +175,7 @@ spec:
               name: longhorn-role
             patch: |
               - {op: test, path: /rules/0/resources, value: [customresourcedefinitions]}
-              - {op: replace, path: /rules/0/verbs, value: [get, list]}
+              - {op: replace, path: /rules/0/verbs, value: [get, list, watch]}
               - {op: test, path: /rules/2/verbs, value: [get, list, watch]}
               - {op: test, path: /rules/2/resources/0, value: secrets}
               - {op: replace, path: /rules/2/resources/0, value: nodes}
