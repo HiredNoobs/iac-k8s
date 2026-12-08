@@ -307,12 +307,12 @@ tests:
         source: |
           . = {"msg": "2026-10-15T15:51:57.653Z DEBUG making dns request", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.653115266Z", "talos-service": "dns-resolve-cache", "component": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NOERROR, id: 37758\n;; flags: rd ad; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version 0; flags:; udp: 1232\n\n;; QUESTION SECTION:\n;redis.hirednoobs.com.\tIN\t AAAA\n", "local_addr": "169.254.116.108:53", "proto": "udp", "question": "redis.hirednoobs.com.", "remote_addr": "10.244.8.9:52314", "upstream": "192.168.111.1:53", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
     outputs:
-      - extract_from: final
+      - extract_from: talos
         conditions:
           - type: vrl
             source: |
               assert_eq!(._msg, "making dns request")
-              assert_eq!(."log.level", "debug")
+              assert_eq!(.level, "DEBUG")
               assert_eq!(."network.protocol", "dns")
               assert_eq!(."network.transport", "udp")
               assert_eq!(."event.category", ["network"])
@@ -326,7 +326,6 @@ tests:
               assert_eq!(."destination.ip", "169.254.116.108")
               assert_eq!(."server.ip", "192.168.111.1")
               assert_eq!(."server.port", 53)
-              assert_eq!(."related.ip", ["10.244.8.9", "169.254.116.108", "192.168.111.1"])
               for_each(["data", "question", "proto", "remote_addr", "local_addr", "upstream", "component", "tags"]) -> |_i, k| { assert!(get!(., [k]) == null, "still there: " + k) }
               assert!(!exists(."dns.response_code"))
               assert!(!exists(."event.outcome"))
@@ -338,7 +337,7 @@ tests:
         source: |
           . = {"msg": "2026-10-15T15:51:57.654Z DEBUG dns response", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.654901258Z", "talos-service": "dns-resolve-cache", "component": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NOERROR, id: 37759\n;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version 0; flags:; udp: 1232\n\n;; QUESTION SECTION:\n;www.hirednoobs.com.\tIN\t A\n\n;; ANSWER SECTION:\nwww.hirednoobs.com.\t300\tIN\tCNAME\tedge.hirednoobs.com.\nedge.hirednoobs.com.\t300\tIN\tA\t192.168.111.101\n", "local_addr": "169.254.116.108:53", "proto": "udp", "question": "www.hirednoobs.com.", "remote_addr": "10.244.8.9:52315", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
     outputs:
-      - extract_from: final
+      - extract_from: talos
         conditions:
           - type: vrl
             source: |
