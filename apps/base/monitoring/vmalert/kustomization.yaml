@@ -21,3 +21,4 @@ configMapGenerator:
       - rules/rabbitmq.yml
       - rules/advisory-map.yml
       - rules/terraform.yml
+      - rules/doco-cd.yml

@@ -1,0 +1,15 @@
+# doco-cd on the NAS. Each poll that fails, at any step, counts once in doco_cd_poll_errors_total,
+# and the next poll tries again. TargetDown covers doco-cd itself.
+groups:
+  - name: doco-cd
+    interval: 60s
+    rules:
+      # A single failed poll (Forgejo restarting) clears on the next, this needs them to go on.
+      - alert: DocoCdFailing
+        expr: 'increase(doco_cd_poll_errors_total[10m]) > 0'
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: doco-cd can't deploy {{ $labels.repository }}
+          description: "doco-cd's polls of {{ $labels.repository }} keep failing, so its changes aren't deployed (what's running stays as last deployed). docker logs doco-cd on the NAS says why."
