@@ -13,3 +13,4 @@ groups:
         annotations:
           summary: doco-cd can't deploy {{ $labels.repository }}
           description: "doco-cd's polls of {{ $labels.repository }} keep failing, so its changes aren't deployed (what's running stays as last deployed). docker logs doco-cd on the NAS says why."
+          tested: "2026-12-08"
