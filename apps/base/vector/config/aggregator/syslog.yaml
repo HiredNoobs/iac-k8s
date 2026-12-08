@@ -1,7 +1,8 @@
 # The LAN's syslog, from rsyslog: event.dataset syslog.log, the sender as host.* (its hostname,
 # host.ip its address), log.syslog.*, process.name/pid, log.level from the severity. A line
 # that isn't syslog is kept as a pipeline_error. The Proxmox hosts' journals, sent the same way,
-# go to the journal parser (journald.yaml) instead.
+# go to the journal parser (journald.yaml) instead. The router's routine DNS lines aren't kept
+# (syslog_kept).
 
 sources:
   # The LAN's syslog, relayed by rsyslog (apps/base/rsyslog) through service.yaml: one JSON line
@@ -273,3 +274,13 @@ transforms:
           }
         }
       }
+
+  # Not kept: the router's DNS forwards to Pi-hole (192.168.111.100), one per query saying nothing
+  # its query line doesn't (a forward to its fallback stays), and its answers from its own records
+  # (dns-config, the router's own names).
+  syslog_kept:
+    type: filter
+    inputs: [syslog]
+    condition: |
+      action = ."event.action"
+      !((action == "dns-forwarded" && ."destination.ip" == "192.168.111.100") || action == "dns-config")
