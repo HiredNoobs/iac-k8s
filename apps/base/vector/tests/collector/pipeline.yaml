@@ -555,7 +555,7 @@ tests:
         type: vrl
         source: |
           . = {
-            "message": "{\"level\":\"info\",\"ts\":\"2026-10-15T08:00:00.000Z\",\"msg\":\"Reconciliation finished in 1.37174843s, next run in 10m0s\",\"controller\":\"kustomization\",\"controllerGroup\":\"kustomize.toolkit.fluxcd.io\",\"controllerKind\":\"Kustomization\",\"Kustomization\":{\"name\":\"apps\",\"namespace\":\"flux-system\"},\"namespace\":\"flux-system\",\"name\":\"apps\",\"reconcileID\":\"6b343405-f8bb-4ecc-bcda-32608de5a5e7\",\"revision\":\"master@sha1:3951049\"}",
+            "message": "{\"level\":\"info\",\"ts\":\"2026-10-15T08:00:00.000Z\",\"msg\":\"server-side apply completed\",\"controller\":\"kustomization\",\"controllerGroup\":\"kustomize.toolkit.fluxcd.io\",\"controllerKind\":\"Kustomization\",\"Kustomization\":{\"name\":\"apps\",\"namespace\":\"flux-system\"},\"namespace\":\"flux-system\",\"name\":\"apps\",\"reconcileID\":\"6b343405-f8bb-4ecc-bcda-32608de5a5e7\",\"revision\":\"master@sha1:3951049\"}",
             "timestamp": t'2026-10-15T08:00:00.200Z', "stream": "stderr",
             "kubernetes": {"pod_namespace": "flux-system", "pod_name": "x-1", "container_name": "manager"}
           }
@@ -640,13 +640,13 @@ tests:
               assert_eq!(.name, "dashboards")
               assert!(!exists(."orchestrator.type"))
 
-  - name: "Flux's notification-controller event: the object as orchestrator.* (the sample)"
+  - name: "Flux's notification-controller event: the object as orchestrator.*"
     inputs:
       - insert_at: pods
         type: vrl
         source: |
           . = {
-            "message": "{\"level\":\"info\",\"ts\":\"2026-10-15T03:54:24.338Z\",\"logger\":\"event-server\",\"msg\":\"dispatching event\",\"eventInvolvedObject\":{\"kind\":\"Kustomization\",\"namespace\":\"flux-system\",\"name\":\"infra-operators\",\"uid\":\"24c7c7eb-c3d7-4e3b-ab91-11ee54726581\",\"apiVersion\":\"kustomize.toolkit.fluxcd.io/v1\",\"resourceVersion\":\"10822581\"},\"message\":\"Reconciliation finished in 1.59713407s, next run in 10m0s\"}",
+            "message": "{\"level\":\"info\",\"ts\":\"2026-10-15T03:54:24.338Z\",\"logger\":\"event-server\",\"msg\":\"dispatching event\",\"eventInvolvedObject\":{\"kind\":\"Kustomization\",\"namespace\":\"flux-system\",\"name\":\"infra-operators\",\"uid\":\"24c7c7eb-c3d7-4e3b-ab91-11ee54726581\",\"apiVersion\":\"kustomize.toolkit.fluxcd.io/v1\",\"resourceVersion\":\"10822581\"},\"message\":\"HelmRelease/monitoring/blackbox-exporter configured\"}",
             "timestamp": t'2026-10-15T03:54:24.400Z', "stream": "stderr",
             "kubernetes": {"pod_namespace": "flux-system", "pod_name": "x-1", "container_name": "manager"}
           }
@@ -663,7 +663,7 @@ tests:
               assert_eq!(."orchestrator.api_version", "kustomize.toolkit.fluxcd.io/v1")
               assert_eq!(."Orchestrator.Resource.ResourceVersion", "10822581")
               assert!(!exists(.eventInvolvedObject))
-              assert_eq!(._msg, "Reconciliation finished in 1.59713407s, next run in 10m0s")
+              assert_eq!(._msg, "HelmRelease/monitoring/blackbox-exporter configured")
 
   - name: blank text lines are dropped, colour codes and spaces only too
     no_outputs_from: [pod_lines]
