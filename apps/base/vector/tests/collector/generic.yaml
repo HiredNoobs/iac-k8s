@@ -308,6 +308,60 @@ tests:
             source: |
               assert!(starts_with(string!(._msg), "Request (user: system:serviceaccount:flux-system:kustomize-controller, "))
 
+  - name: cilium-agent's FQDN garbage collector run isn't kept
+    no_outputs_from: [generic_kept]
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "time=2026-12-08T09:55:45.569123456Z level=info msg=\"FQDN garbage collector work deleted entries\"",
+            "timestamp": t'2026-12-08T09:55:45.600Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "kube-system", "pod_name": "cilium-z4csv", "container_name": "cilium-agent"}
+          }
+    outputs:
+      - extract_from: generic
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "FQDN garbage collector work deleted entries")
+
+  - name: a Flux source's "no changes since last reconciliation" isn't kept
+    no_outputs_from: [generic_kept]
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"level\":\"info\",\"ts\":\"2026-12-08T09:55:45.569Z\",\"msg\":\"no changes since last reconciliation: observed revision 'master@sha1:ed7e45f0c1d2b3a4e5f60718293a4b5c6d7e8f90'\",\"controller\":\"gitrepository\",\"controllerGroup\":\"source.toolkit.fluxcd.io\",\"controllerKind\":\"GitRepository\",\"GitRepository\":{\"name\":\"flux-system\",\"namespace\":\"flux-system\"},\"namespace\":\"flux-system\",\"name\":\"flux-system\",\"reconcileID\":\"0b6f5d2e-8c4a-4f3e-9a7b-1c2d3e4f5a6b\"}",
+            "timestamp": t'2026-12-08T09:55:45.600Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "flux-system", "pod_name": "x-1", "container_name": "manager"}
+          }
+    outputs:
+      - extract_from: generic
+        conditions:
+          - type: vrl
+            source: |
+              assert!(starts_with(string!(._msg), "no changes since last reconciliation: "))
+
+  - name: a Flux controller's "Reconciliation finished" isn't kept
+    no_outputs_from: [generic_kept]
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"level\":\"info\",\"ts\":\"2026-10-15T08:00:00.000Z\",\"msg\":\"Reconciliation finished in 1.37174843s, next run in 10m0s\",\"controller\":\"kustomization\",\"controllerGroup\":\"kustomize.toolkit.fluxcd.io\",\"controllerKind\":\"Kustomization\",\"Kustomization\":{\"name\":\"apps\",\"namespace\":\"flux-system\"},\"namespace\":\"flux-system\",\"name\":\"apps\",\"reconcileID\":\"6b343405-f8bb-4ecc-bcda-32608de5a5e7\",\"revision\":\"master@sha1:3951049\"}",
+            "timestamp": t'2026-10-15T08:00:00.200Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "flux-system", "pod_name": "x-1", "container_name": "manager"}
+          }
+    outputs:
+      - extract_from: generic
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "Reconciliation finished in 1.37174843s, next run in 10m0s")
+
   - name: Go slog text line without pairs
     inputs:
       - insert_at: pods
