@@ -38,24 +38,19 @@
       "datasourceTemplate": "docker"
     },
     {
-      "description": "Grafana's plugins (its plugins init container)",
+      "description": "Grafana's plugins (its plugins init container's PLUGINS, <id>@<version>), from grafana.com's catalog: what grafana cli installs, which can be behind a plugin's own releases",
       "customType": "regex",
       "managerFilePatterns": ["/^apps/base/monitoring/grafana/statefulset\\.yaml$/"],
-      "matchStrings": ["(?<depName>victoriametrics-logs-datasource)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
-      "datasourceTemplate": "github-releases",
-      "packageNameTemplate": "VictoriaMetrics/victorialogs-datasource",
-      "extractVersionTemplate": "^v(?<version>.+)$"
-    },
-    {
-      "description": "Grafana's plugins (its plugins init container)",
-      "customType": "regex",
-      "managerFilePatterns": ["/^apps/base/monitoring/grafana/statefulset\\.yaml$/"],
-      "matchStrings": ["(?<depName>marcusolsson-dynamictext-panel)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
-      "datasourceTemplate": "github-releases",
-      "packageNameTemplate": "grafana/business-text",
-      "extractVersionTemplate": "^v(?<version>.+)$"
+      "matchStrings": ["(?<depName>[a-z0-9-]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "custom.grafana-plugin"
     }
   ],
+  "customDatasources": {
+    "grafana-plugin": {
+      "defaultRegistryUrlTemplate": "https://grafana.com/api/plugins/{{packageName}}/versions",
+      "transformTemplates": ["{\"releases\": [items.{\"version\": version, \"releaseTimestamp\": createdAt}]}"]
+    }
+  },
   "packageRules": [
     {
       "description": "apiVersions are changed by hand, with the controller upgrade that needs it",
@@ -182,7 +177,7 @@
       "prBodyNotes": ["After: Grafana Monitoring → VictoriaLogs and Log pipeline: ingestion steady, and Gateway → Gateway logs loads."]
     },
     {
-      "matchPackageNames": ["grafana/grafana", "VictoriaMetrics/victorialogs-datasource", "grafana/business-text"],
+      "matchPackageNames": ["grafana/grafana", "victoriametrics-logs-datasource", "marcusolsson-dynamictext-panel"],
       "prBodyNotes": ["After: log in through Authelia, open Overview → Homelab overview and Gateway → Gateway logs (the VictoriaLogs plugin); no OOMKilled restarts (`deployment status monitoring`)."]
     },
     {
