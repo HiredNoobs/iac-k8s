@@ -156,23 +156,32 @@ tests:
               assert!(starts_with(string!(."error.message"), "rpc error: code = Unavailable"))
               assert!(!exists(.controller))
 
-  - name: kernel continuation line, kept as it is
+  - name: kernel continuation lines are dropped
+    no_outputs_from: [talos_kept]
     inputs:
       - insert_at: talos
         type: vrl
         source: |
           . = {"msg": "SUBSYSTEM=scsi", "talos-level": "info", "talos-time": "2026-10-15T15:52:56.1Z", "talos-service": "kernel", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:56.5Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "DEVICE=+scsi:2:0:0:1", "talos-level": "info", "talos-time": "2026-10-15T15:52:56.1Z", "talos-service": "kernel", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:56.5Z'}
     outputs:
-      - extract_from: final
+      - extract_from: talos
         conditions:
           - type: vrl
             source: |
-              assert_eq!(."event.dataset", "talos.kernel")
-              assert_eq!(."event.kind", "event")
-              assert_eq!(._msg, "SUBSYSTEM=scsi")
-              assert_eq!(.tags, ["generic"])
-              assert!(!exists(."log.syslog.facility.name"))
-              assert!(!exists(."event.original"))
+              assert_eq!(."service.name", "kernel")
+              assert!(match(string!(._msg), r'^(SUBSYSTEM|DEVICE)='))
+
+  - name: the kubelet's "Pod update broadcasted" is dropped
+    inputs:
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "Pod update broadcasted", "talos-level": "info", "talos-time": "2026-12-08T09:55:45.569Z", "talos-service": "kubelet", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-12-08T09:55:45.6Z'}
+    no_outputs_from: [talos_kept]
 
   - name: Talos' text format, the level from the text and the controller (controller-runtime)
     inputs:

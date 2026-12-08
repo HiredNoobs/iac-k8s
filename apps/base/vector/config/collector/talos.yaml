@@ -8,7 +8,7 @@
 # What's parsed beyond Talos' own fields:
 #   kernel             "<facility>: <severity>: [<time>]: <message>", the facility and severity
 #                      as log.syslog.*. The kernel's continuation lines (SUBSYSTEM=..., DEVICE=...,
-#                      which belong to the line before) stay as they are.
+#                      which belong to the line before) are dropped (talos_kept).
 #   Talos' text        "<time> <LEVEL> <message>" (its controllers, dns-resolve-cache, ...) and Go's
 #                      "<date> <time> [<file>.go:<line>: ]<message>" (apid, trustd, machined)
 #   gRPC requests      apid's, trustd's and machined's: "[<server> ]<code> [<method>] <duration>
@@ -223,8 +223,10 @@ transforms:
   # louder from the same service still comes through: Talos' controllers' debug lines (the static
   # pod manifests the kubelet fetches every 20 s, image cleanup, discovery, NTP samples), etcd's
   # scheduled compaction, hash checks and snapshots (its health is in its metrics), the QEMU
-  # guest agent's pings from Proxmox (its other commands stay) and the DNS cache's queries and
-  # successful answers, one of each per lookup through it (failed answers stay).
+  # guest agent's pings from Proxmox (its other commands stay), the DNS cache's queries and
+  # successful answers, one of each per lookup through it (failed answers stay), the kubelet's
+  # "Pod update broadcasted", and the kernel's continuation lines (a device's SUBSYSTEM= and
+  # DEVICE=, details of the kernel line before them, which stays).
   talos_kept:
     type: filter
     inputs: [talos_route._unmatched]
@@ -256,5 +258,7 @@ transforms:
           "created a new WAL segment",
         ], msg)) ||
         (service == "syslogd" && msg == "info: guest-ping called") ||
+        (service == "kubelet" && level == "info" && msg == "Pod update broadcasted") ||
+        (service == "kernel" && match(string(msg) ?? "", r'^(?:SUBSYSTEM|DEVICE)=')) ||
         (service == "dns-resolve-cache" && level == "debug" && (msg == "making dns request" ||
           (msg == "dns response" && get!(., ["event.outcome"]) == "success"))))

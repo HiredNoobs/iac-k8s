@@ -362,6 +362,92 @@ tests:
             source: |
               assert_eq!(._msg, "Reconciliation finished in 1.37174843s, next run in 10m0s")
 
+  - name: cilium-agent's routine datapath lines aren't kept (the samples)
+    no_outputs_from: [generic_kept]
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "time=2026-12-08T06:28:35.770594058Z level=info msg=\"Starting GC of connection tracking\" module=agent.datapath.maps.ct-nat-map-gc first=false",
+            "timestamp": t'2026-12-08T06:28:35.800Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "kube-system", "pod_name": "cilium-z4csv", "container_name": "cilium-agent"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "time=2026-12-08T09:21:23.107880867Z level=info msg=\"Updated link for program\" module=agent.datapath.loader name=cil_sock4_connect pin=/sys/fs/bpf/cilium/socketlb/links/cgroup/cil_sock4_connect",
+            "timestamp": t'2026-12-08T09:21:23.200Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "kube-system", "pod_name": "cilium-z4csv", "container_name": "cilium-agent"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "time=2026-12-08T09:21:37.481469236Z level=info msg=\"Fallback node addresses updated\" module=agent.datapath.node-address addresses=\"192.168.111.21 (primary), fe80::be24:11ff:fe52:3f7b (primary)\" device=*",
+            "timestamp": t'2026-12-08T09:21:37.500Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "kube-system", "pod_name": "cilium-z4csv", "container_name": "cilium-agent"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "time=2026-12-08T09:52:04.533187251Z level=info msg=\"Auto-detected local ports to reserve in the container namespace for transparent DNS proxy\" module=agent.controlplane.cilium-restapi.config-modification ports=[8473]",
+            "timestamp": t'2026-12-08T09:52:04.600Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "kube-system", "pod_name": "cilium-z4csv", "container_name": "cilium-agent"}
+          }
+    outputs:
+      - extract_from: generic
+        conditions:
+          - type: vrl
+            source: |
+              assert!(includes(["Starting GC of connection tracking", "Updated link for program", "Fallback node addresses updated", "Auto-detected local ports to reserve in the container namespace for transparent DNS proxy"], ._msg))
+
+  - name: the API server's "refreshing policies" isn't kept (the sample)
+    no_outputs_from: [generic_kept]
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "I1208 06:26:28.418550       1 policy_source.go:253] refreshing policies",
+            "timestamp": t'2026-12-08T06:26:28.500Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "kube-system", "pod_name": "kube-apiserver-x", "container_name": "kube-apiserver"}
+          }
+    outputs:
+      - extract_from: generic
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "refreshing policies")
+
+  - name: Flux's dependency check and an apply that changed nothing aren't kept
+    no_outputs_from: [generic_kept]
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"level\":\"info\",\"ts\":\"2026-12-08T09:55:45.569Z\",\"msg\":\"All dependencies are ready, proceeding with reconciliation\",\"controller\":\"kustomization\",\"controllerGroup\":\"kustomize.toolkit.fluxcd.io\",\"controllerKind\":\"Kustomization\",\"Kustomization\":{\"name\":\"apps\",\"namespace\":\"flux-system\"},\"namespace\":\"flux-system\",\"name\":\"apps\",\"reconcileID\":\"6b343405-f8bb-4ecc-bcda-32608de5a5e7\"}",
+            "timestamp": t'2026-12-08T09:55:45.600Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "flux-system", "pod_name": "x-1", "container_name": "manager"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"level\":\"info\",\"ts\":\"2026-12-08T09:55:46.000Z\",\"msg\":\"server-side apply completed\",\"controller\":\"kustomization\",\"Kustomization\":{\"name\":\"apps\",\"namespace\":\"flux-system\"},\"revision\":\"master@sha1:e24edef\",\"output\":{\"ExternalSecret/lldap/lldap-bootstrap\":\"unchanged\",\"HelmRelease/monitoring/blackbox-exporter\":\"unchanged\"}}",
+            "timestamp": t'2026-12-08T09:55:46.100Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "flux-system", "pod_name": "x-1", "container_name": "manager"}
+          }
+    outputs:
+      - extract_from: generic
+        conditions:
+          - type: vrl
+            source: |
+              assert!(includes(["All dependencies are ready, proceeding with reconciliation", "server-side apply completed"], ._msg))
+
   - name: Go slog text line without pairs
     inputs:
       - insert_at: pods

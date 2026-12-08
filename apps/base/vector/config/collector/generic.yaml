@@ -254,10 +254,13 @@ transforms:
   # - Longhorn's webhook putting the longhorn.io finalizer back on Longhorn's own objects (its
   #   service account's updates; other patches, and anyone else's, stay), and the API server's
   #   warning that Longhorn still reads v1 Endpoints (Longhorn's to change).
-  # - cilium-agent's FQDN garbage collector, each time it removes DNS-proxy entries.
-  # - Flux's reconciliations that succeed: a source's "no changes since last reconciliation" and
+  # - cilium-agent's periodic datapath work: its FQDN and connection-tracking garbage collectors,
+  #   and the BPF links, node addresses and DNS-proxy ports it re-applies.
+  # - The API server's "refreshing policies", each time it reloads its admission policies.
+  # - Flux's reconciliations that succeed: a source's "no changes since last reconciliation", a
+  #   controller's "All dependencies are ready", an apply that left every object unchanged, and
   #   "Reconciliation finished in ..." (a controller's line, and notification-controller's for its
-  #   event). What they apply, and failures, are other lines.
+  #   event). Applies that change something, and failures, are other lines.
   generic_kept:
     type: filter
     inputs: [generic]
@@ -271,8 +274,19 @@ transforms:
       finalizer = (starts_with(msg, "Request (user: system:serviceaccount:longhorn-system:longhorn-service-account, ") &&
         ends_with(msg, "operation: UPDATE) patchOps: [{\"op\": \"replace\", \"path\": \"/metadata/finalizers\", \"value\": [\"longhorn.io\"]}]"))
       endpoints = starts_with(msg, "Warning: v1 Endpoints is deprecated in ")
-      fqdn_gc = (namespace == "kube-system" && container == "cilium-agent" && info &&
-        msg == "FQDN garbage collector work deleted entries")
+      cilium = (namespace == "kube-system" && container == "cilium-agent" && info && includes([
+        "FQDN garbage collector work deleted entries",
+        "Starting GC of connection tracking",
+        "Updated link for program",
+        "Fallback node addresses updated",
+        "Auto-detected local ports to reserve in the container namespace for transparent DNS proxy",
+      ], msg))
+      policies = (namespace == "kube-system" && container == "kube-apiserver" && info &&
+        msg == "refreshing policies")
+      unchanged = unique(values(object(.output) ?? {})) == ["unchanged"]
       flux = (namespace == "flux-system" && container == "manager" && info &&
-        (starts_with(msg, "no changes since last reconciliation: ") || starts_with(msg, "Reconciliation finished in ")))
-      !(kube_vip || fqdn_gc || flux || (namespace == "longhorn-system" && (finalizer || endpoints)))
+        (starts_with(msg, "no changes since last reconciliation: ") ||
+          starts_with(msg, "Reconciliation finished in ") ||
+          msg == "All dependencies are ready, proceeding with reconciliation" ||
+          (msg == "server-side apply completed" && unchanged)))
+      !(kube_vip || cilium || policies || flux || (namespace == "longhorn-system" && (finalizer || endpoints)))
