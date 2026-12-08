@@ -1,6 +1,7 @@
 # The controllers' network policies (the apps' are with each app): connections to a namespace's pods
-# are dropped except from what its policy lists. lan-deny.yaml and node-deny.yaml are cluster-wide,
-# for any namespace's pods. Here, not with the controllers, as CiliumNetworkPolicy is a Cilium CRD.
+# are dropped except from what its policy lists. lan-deny.yaml, node-deny.yaml and
+# node-icmp-errors.yaml are cluster-wide, for any namespace's pods. Here, not with the controllers,
+# as CiliumNetworkPolicy is a Cilium CRD.
 # The namespaces kube-apiserver calls (webhooks, APIServices) need a CiliumNetworkPolicy:
 # kube-apiserver runs on the control planes' host network, which only Cilium's entities select. Its
 # calls to a pod on another node come from that control plane's Cilium address (cilium_host), which
@@ -21,5 +22,6 @@ resources:
   - longhorn-system.yaml
   - metrics-server.yaml
   - node-deny.yaml
+  - node-icmp-errors.yaml
   - rabbitmq-system.yaml
   - reloader.yaml
