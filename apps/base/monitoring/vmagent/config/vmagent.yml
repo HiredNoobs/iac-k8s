@@ -277,7 +277,9 @@ scrape_configs:
       - labels: { __param_module: https }
         targets:
           - https://git.hirednoobs.com/
-          - https://vault.hirednoobs.com/
+          # Its health check, 200 only when unsealed and active: / redirects to the UI, whose page
+          # blackbox fails to read.
+          - https://vault.hirednoobs.com/v1/sys/health
       # Behind Authelia: redirected to its portal.
       - labels: { __param_module: https_authelia }
         targets:
