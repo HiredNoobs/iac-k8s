@@ -240,15 +240,25 @@ transforms:
   # - Longhorn's webhook putting the longhorn.io finalizer back on Longhorn's own objects (its
   #   service account's updates; other patches, and anyone else's, stay), and the API server's
   #   warning that Longhorn still reads v1 Endpoints (Longhorn's to change).
+  # - cilium-agent's FQDN garbage collector, each time it removes DNS-proxy entries.
+  # - Flux's reconciliations that succeed: a source's "no changes since last reconciliation" and
+  #   "Reconciliation finished in ..." (a controller's line, and notification-controller's for its
+  #   event). What they apply, and failures, are other lines.
   generic_kept:
     type: filter
     inputs: [generic]
     condition: |
       namespace = .kubernetes.namespace
+      container = .kubernetes.container.name
       msg = string(._msg) ?? ""
-      kube_vip = (namespace == "kube-vip" && .kubernetes.container.name == "kube-vip" &&
+      info = downcase(string(.level) ?? "") == "info"
+      kube_vip = (namespace == "kube-vip" && container == "kube-vip" &&
         starts_with(msg, "(svcs) deleted \"service name\"="))
       finalizer = (starts_with(msg, "Request (user: system:serviceaccount:longhorn-system:longhorn-service-account, ") &&
         ends_with(msg, "operation: UPDATE) patchOps: [{\"op\": \"replace\", \"path\": \"/metadata/finalizers\", \"value\": [\"longhorn.io\"]}]"))
       endpoints = starts_with(msg, "Warning: v1 Endpoints is deprecated in ")
-      !(kube_vip || (namespace == "longhorn-system" && (finalizer || endpoints)))
+      fqdn_gc = (namespace == "kube-system" && container == "cilium-agent" && info &&
+        msg == "FQDN garbage collector work deleted entries")
+      flux = (namespace == "flux-system" && container == "manager" && info &&
+        (starts_with(msg, "no changes since last reconciliation: ") || starts_with(msg, "Reconciliation finished in ")))
+      !(kube_vip || fqdn_gc || flux || (namespace == "longhorn-system" && (finalizer || endpoints)))
