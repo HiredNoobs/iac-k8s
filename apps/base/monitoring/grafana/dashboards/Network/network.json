@@ -472,9 +472,9 @@
     },
     {
       "type": "timeseries",
-      "title": "Forwarded upstream",
+      "title": "Forwarded to the fallback",
       "id": 9,
-      "description": "Where the router sent queries it couldn't answer itself: Pi-hole, or its fallback.",
+      "description": "Queries the router sent somewhere other than Pi-hole (192.168.111.100), by server: its fallback when Pi-hole doesn't answer, so when Pi-hole was down or slow.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -494,7 +494,7 @@
           },
           "editorMode": "code",
           "queryType": "statsRange",
-          "expr": "{event.dataset=\"syslog.log\"} host.ip:=\"192.168.111.1\" network.protocol:=dns event.action:=dns-forwarded | stats by (destination.ip) count() as queries",
+          "expr": "{event.dataset=\"syslog.log\"} host.ip:=\"192.168.111.1\" network.protocol:=dns event.action:=dns-forwarded -destination.ip:=192.168.111.100 | stats by (destination.ip) count() as queries",
           "legendFormat": "{{destination.ip}}"
         }
       ],
