@@ -8,7 +8,8 @@
 # plus user.group.name, http.response.status_code, error.message (the response's message),
 # url.original, url.path and url.query (requestURI), event.id (auditID), event.start and
 # event.end (when it was received and completed). The rest under Orchestrator.Resource.* and
-# Orchestrator.Audit.*. A line that isn't JSON is kept as a pipeline_error.
+# Orchestrator.Audit.*. A line that isn't JSON is kept as a pipeline_error. Routine requests that
+# succeeded aren't kept (events_kept).
 
 sources:
   audit:
@@ -114,3 +115,19 @@ transforms:
       done = append(keys(mapped), ["kind", "apiVersion", "verb", "userAgent", "user", "sourceIPs", "objectRef", "responseStatus", "impersonatedUser"])
       rest = filter(.) -> |key, _value| { !includes(done, key) }
       . = merge(mapped, map_keys(rest) -> |key| { "Orchestrator.Audit." + pascalcase(key) })
+
+  # Routine requests, not kept when they succeed: a service account updating an object's status (a
+  # controller reporting state, e.g. Longhorn on its own resources), a dry run (it changes
+  # nothing; Flux makes one per object it applies, each reconciliation), and the token and access
+  # reviews metrics-server and the kubelets make to check each request to them. Refused ones stay,
+  # for the forbidden-request alerts.
+  events_kept:
+    type: filter
+    inputs: [events]
+    condition: |
+      code = int(."http.response.status_code") ?? 0
+      status = ."Orchestrator.Resource.Subresource" == "status" &&
+        starts_with(string(."user.name") ?? "", "system:serviceaccount:")
+      dry_run = contains(string(."url.query") ?? "", "dryRun=All")
+      review = includes(["tokenreviews", "subjectaccessreviews"], ."orchestrator.resource.type")
+      !(code >= 200 && code < 300 && (status || dry_run || review))
