@@ -24,6 +24,9 @@ transforms:
   #                main thread), or "<date> <time> <zone> <program>: <message>"
   #   RabbitMQ     "<date> <time>+00:00 [level] <<erlang pid>> <message>", the Erlang process as
   #                process.thread.name (a lightweight process, the nearest ECS field)
+  #   Redis        "<pid>:<role> <DD Mon YYYY> <hh:mm:ss.mmm> <mark> <message>", the marks . - * #
+  #                (debug, verbose, notice, warning) as debug, info, notice, warning, and the role
+  #                (X C S M) as redis.log.role: sentinel, child, replica or master
   #   access log   '<ip> - <user> [<time>] "<method> <target> HTTP/<version>" <status> <bytes>
   #                "<referrer>" "<user agent>"' (the combined log format: Longhorn's API), as
   #                Elastic's web server access logs (nginx, apache); no level, as theirs
@@ -192,6 +195,17 @@ transforms:
             fields.level = rabbit.level
             fields."process.thread.name" = rabbit.pid
             message = string!(rabbit.message)
+          }
+        }
+
+        if !found {
+          redis, err = parse_regex(line, r'^(?P<pid>\d+):(?P<role>[XCSM]) \d\d [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d\.\d{3} (?P<mark>[.*#-]) (?P<message>.*)$')
+          if err == null {
+            found = true
+            fields.level = get!({".": "debug", "-": "info", "*": "notice", "#": "warning"}, [redis.mark])
+            fields."process.pid" = to_int!(redis.pid)
+            fields."redis.log.role" = get!({"X": "sentinel", "C": "child", "S": "replica", "M": "master"}, [redis.role])
+            message = string!(redis.message)
           }
         }
 
