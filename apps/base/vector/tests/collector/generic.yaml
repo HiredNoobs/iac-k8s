@@ -561,6 +561,46 @@ tests:
               assert_eq!(._msg, "Successfully set permissions for user 'contentbot' in virtual host '/' to '.*', '.*', '.*'")
               assert_eq!(."event.original", "2026-10-14 10:43:46.799992+00:00 [info] <0.428328.0> Successfully set permissions for user 'contentbot' in virtual host '/' to '.*', '.*', '.*'")
 
+  - name: Redis line, a sentinel's notice
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "18185:X 08 Dec 2026 09:55:45.569 * Sentinel new configuration saved on disk",
+            "timestamp": t'2026-12-08T09:55:45.600Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "redis", "pod_name": "redis-0", "container_name": "sentinel"}
+          }
+    outputs:
+      - extract_from: final
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(."log.level", "notice")
+              assert_eq!(."process.pid", 18185)
+              assert_eq!(."redis.log.role", "sentinel")
+              assert_eq!(._msg, "Sentinel new configuration saved on disk")
+              assert_eq!(."event.original", "18185:X 08 Dec 2026 09:55:45.569 * Sentinel new configuration saved on disk")
+
+  - name: Redis line, a replica's warning
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "1:S 08 Dec 2026 09:55:45.569 # Unable to connect to MASTER: (null)",
+            "timestamp": t'2026-12-08T09:55:45.600Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "redis", "pod_name": "redis-1", "container_name": "redis"}
+          }
+    outputs:
+      - extract_from: final
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(."log.level", "warning")
+              assert_eq!(."redis.log.role", "replica")
+              assert_eq!(._msg, "Unable to connect to MASTER: (null)")
+
   - name: access log line (the longhorn-manager sample)
     inputs:
       - insert_at: pods
