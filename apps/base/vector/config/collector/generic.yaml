@@ -283,9 +283,10 @@ transforms:
       ], msg))
       policies = (namespace == "kube-system" && container == "kube-apiserver" && info &&
         msg == "refreshing policies")
-      flux = (namespace == "flux-system" && container == "manager" && info && (
-        starts_with(msg, "no changes since last reconciliation: ") ||
-        starts_with(msg, "Reconciliation finished in ") ||
-        msg == "All dependencies are ready, proceeding with reconciliation" ||
-        (msg == "server-side apply completed" && unique(values(object(.output) ?? {})) == ["unchanged"])))
+      unchanged = unique(values(object(.output) ?? {})) == ["unchanged"]
+      flux = (namespace == "flux-system" && container == "manager" && info &&
+        (starts_with(msg, "no changes since last reconciliation: ") ||
+          starts_with(msg, "Reconciliation finished in ") ||
+          msg == "All dependencies are ready, proceeding with reconciliation" ||
+          (msg == "server-side apply completed" && unchanged)))
       !(kube_vip || cilium || policies || flux || (namespace == "longhorn-system" && (finalizer || endpoints)))
