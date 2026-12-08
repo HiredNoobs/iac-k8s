@@ -187,6 +187,13 @@ scrape_configs:
       - action: labeldrop
         regex: vm
 
+  # doco-cd on the NAS (vmalert/rules/doco-cd.yml).
+  - job_name: doco-cd
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      - targets: ["192.168.111.6:9120"]
+
   # The monitoring components themselves, by their service names (single instances), verified
   # with the monitoring CA. vmagent scrapes itself the same way. Each one's job is its name
   # (victoriametrics, vmagent, ...), which VictoriaMetrics' dashboards select by.
