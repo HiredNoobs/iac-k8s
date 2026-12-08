@@ -160,3 +160,23 @@ tests:
               assert_eq!(."Orchestrator.Audit.ImpersonatedUser.Groups", ["system:serviceaccounts"])
               assert!(!exists(.impersonatedUser))
               assert!(!exists(.objectRef))
+
+  - name: a controller's status update, a dry run and the access checks that succeed aren't kept
+    inputs:
+      - insert_at: events
+        type: vrl
+        source: |
+          . = {"message": "{\"auditID\":\"r1\",\"verb\":\"update\",\"requestURI\":\"/apis/longhorn.io/v1beta2/namespaces/longhorn-system/volumes/pvc-1/status\",\"user\":{\"username\":\"system:serviceaccount:longhorn-system:longhorn-service-account\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:longhorn-system\",\"system:authenticated\"]},\"sourceIPs\":[\"10.245.8.152\"],\"objectRef\":{\"resource\":\"volumes\",\"namespace\":\"longhorn-system\",\"name\":\"pvc-1\",\"apiGroup\":\"longhorn.io\",\"apiVersion\":\"v1beta2\",\"subresource\":\"status\"},\"responseStatus\":{\"code\":200},\"stageTimestamp\":\"2026-12-08T12:00:00.000000Z\"}"}
+      - insert_at: events
+        type: vrl
+        source: |
+          . = {"message": "{\"auditID\":\"r2\",\"verb\":\"patch\",\"requestURI\":\"/apis/apps/v1/namespaces/homepage/deployments/homepage?dryRun=All\\u0026fieldManager=kustomize-controller\\u0026force=true\",\"user\":{\"username\":\"system:serviceaccount:flux-system:kustomize-controller\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:flux-system\",\"system:authenticated\"]},\"sourceIPs\":[\"10.245.3.20\"],\"objectRef\":{\"resource\":\"deployments\",\"namespace\":\"homepage\",\"name\":\"homepage\",\"apiGroup\":\"apps\",\"apiVersion\":\"v1\"},\"responseStatus\":{\"code\":200},\"stageTimestamp\":\"2026-12-08T12:00:00.000000Z\"}"}
+      - insert_at: events
+        type: vrl
+        source: |
+          . = {"message": "{\"auditID\":\"r3\",\"verb\":\"create\",\"requestURI\":\"/apis/authorization.k8s.io/v1/subjectaccessreviews\",\"user\":{\"username\":\"system:serviceaccount:metrics-server:metrics-server\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:metrics-server\",\"system:authenticated\"]},\"sourceIPs\":[\"10.245.2.40\"],\"objectRef\":{\"resource\":\"subjectaccessreviews\",\"apiGroup\":\"authorization.k8s.io\",\"apiVersion\":\"v1\"},\"responseStatus\":{\"code\":201},\"stageTimestamp\":\"2026-12-08T12:00:00.000000Z\"}"}
+      - insert_at: events
+        type: vrl
+        source: |
+          . = {"message": "{\"auditID\":\"r4\",\"verb\":\"create\",\"requestURI\":\"/apis/authentication.k8s.io/v1/tokenreviews\",\"user\":{\"username\":\"system:node:worker-1\",\"groups\":[\"system:nodes\",\"system:authenticated\"]},\"sourceIPs\":[\"192.168.111.12\"],\"objectRef\":{\"resource\":\"tokenreviews\",\"apiGroup\":\"authentication.k8s.io\",\"apiVersion\":\"v1\"},\"responseStatus\":{\"code\":201},\"stageTimestamp\":\"2026-12-08T12:00:00.000000Z\"}"}
+    no_outputs_from: [final]

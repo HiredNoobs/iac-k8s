@@ -17,5 +17,5 @@ transforms:
   # The audit events are ECS already (kubernetes-audit.yaml).
   to_final:
     type: filter
-    inputs: [ecs, events]
+    inputs: [ecs, events_kept]
     condition: "true"
