@@ -26,8 +26,8 @@
 # Stream fields: event.dataset, event.kind, host.name, kubernetes.namespace, kubernetes.pod.name,
 # kubernetes.container.name.
 #
-# Each source with an Elastic integration (Envoy, Falco, CoreDNS, the audit log) is mapped as it
-# maps it, unless noted. The level is the exception: log.level is always one vocabulary.
+# Each source with an Elastic integration (Envoy, Falco, the audit log) is mapped as it maps it,
+# unless noted. The level is the exception: log.level is always one vocabulary.
 #
 # A source's own field that has an ECS field is dropped once it's been moved (Envoy's
 # downstream_remote_address, :authority, ...; Authelia's remote_ip; Falco's rule, priority and

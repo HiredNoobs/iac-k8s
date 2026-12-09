@@ -28,9 +28,9 @@ groups:
           runbook: >-
             The lines and why: {event.kind="pipeline_error", event.dataset="{{ $labels.dataset }}"}
             | fields _time, error.message, _msg. Fix the source's remap in apps/base/vector/config/,
-            with a test for the new line in tests/. Trigger: kubectl -n mealie exec
-            deploy/mealie -- sh -c 'echo "WARNING  not mealie format" > /proc/1/fd/1' (a
-            format_mismatch in mealie.log; the exec itself raises KubeExecIntoPod).
+            with a test for the new line in tests/. Trigger: kubectl -n authelia exec
+            authelia-0 -- sh -c 'echo "not authelia format" > /proc/1/fd/1' (a format_mismatch
+            in authelia.log; the exec itself raises KubeExecIntoPod).
           tested: "2026-10-13"
 
       # vector-aggregator has no geo data (apps/base/vector/scripts/geodata.sh: DB-IP unreachable

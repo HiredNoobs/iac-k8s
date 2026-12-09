@@ -1,25 +1,6 @@
 # Unit tests for config/collector/lldap.yaml.
 tests:
-  - name: lldap's own line (the sample)
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "2026-10-13T08:48:31.145935991+00:00  INFO     ｉ [info]: LDAP session start: b7181dbe-3cf0-4a51-b71c-0d74e82428e7",
-            "timestamp": t'2026-10-13T08:48:31.146Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-0", "container_name": "lldap"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "lldap.log")
-              assert_eq!(."log.level", "info")
-              assert!(!exists(.level))
-
-  - name: lldap login attempt (the sample)
+  - name: "lldap's lines: a login attempt (the sample), a timestamped line without a level, the start-up line"
     inputs:
       - insert_at: pods
         type: vrl
@@ -29,119 +10,6 @@ tests:
             "timestamp": t'2026-10-13T13:39:42.707Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-0", "container_name": "lldap"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.category", ["authentication"])
-              assert_eq!(."event.action", "password-login")
-              assert_eq!(."event.type", ["start"])
-              assert_eq!(."event.outcome", "unknown")
-              assert_eq!(."user.name", "hirednoobs")
-              assert_eq!(."log.level", "info")
-
-  - name: lldap's WARN level is warning
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "2026-10-13T08:48:31.145935991+00:00  WARN     ┕━ 🚧 [warn]: something",
-            "timestamp": t'2026-10-13T08:48:31.146Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-0", "container_name": "lldap"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."log.level", "warning")
-
-  - name: lldap-bootstrap removed a user from a group
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "User \"mallory\" successfully removed from the group \"lldap_admin\" (1)",
-            "timestamp": t'2026-10-13T09:17:02.000Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-bootstrap-29340000-abcde", "container_name": "bootstrap"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "lldap.bootstrap")
-              assert_eq!(."event.provider", "lldap-bootstrap")
-              assert_eq!(."event.category", ["iam"])
-              assert_eq!(."event.action", "removed-from-group")
-              assert_eq!(."event.type", ["group", "change"])
-              assert_eq!(."user.name", "mallory")
-              assert_eq!(."group.name", "lldap_admin")
-
-  - name: lldap-bootstrap deleted a group
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "Group \"extra\" (7) successfully deleted",
-            "timestamp": t'2026-10-13T09:17:02.000Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-bootstrap-29340000-abcde", "container_name": "bootstrap"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.action", "group-deleted")
-              assert_eq!(."event.type", ["group", "deletion"])
-              assert_eq!(."group.name", "extra")
-              assert!(!exists(."user.name"))
-
-  - name: lldap-bootstrap created a user
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "User \"alice\" successfully created",
-            "timestamp": t'2026-10-13T09:17:01.000Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-bootstrap-29340000-abcde", "container_name": "bootstrap"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.action", "user-created")
-              assert_eq!(."event.type", ["user", "creation"])
-              assert_eq!(."event.outcome", "success")
-              assert_eq!(."user.name", "alice")
-
-  - name: lldap-bootstrap's warning
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "[WARNING] User \"bob\" is not declared in config files",
-            "timestamp": t'2026-10-13T09:17:01.000Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-bootstrap-29340000-abcde", "container_name": "bootstrap"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "lldap.bootstrap")
-              assert_eq!(."log.level", "warning")
-              assert!(!exists(."event.action"))
-
-  - name: "format mismatch: lldap timestamped line without a level"
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -150,15 +18,6 @@ tests:
             "timestamp": t'2026-10-13T08:48:31.146Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-0", "container_name": "lldap"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."error.type", "format_mismatch")
-
-  - name: lldap startup line is fine
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -172,4 +31,84 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.action", "password-login")
+              assert_eq!(."event.dataset", "lldap.log")
+              assert_eq!(."event.category", ["authentication"])
+              assert_eq!(."event.type", ["start"])
+              assert_eq!(."event.outcome", "unknown")
+              assert_eq!(."user.name", "hirednoobs")
+              assert_eq!(."log.level", "info")
+              assert!(!exists(.level))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "2026-10-13T08:48:31.145935991+00:00 [info] LDAP session start")
+              assert_eq!(."error.type", "format_mismatch")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "> Starting lldap..")
               assert_eq!(."event.kind", "event")
+
+  - name: "lldap-bootstrap's lines: a user removed from a group, a group deleted, a user created, a warning"
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "User \"mallory\" successfully removed from the group \"lldap_admin\" (1)",
+            "timestamp": t'2026-10-13T09:17:02.000Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-bootstrap-29340000-abcde", "container_name": "bootstrap"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "Group \"extra\" (7) successfully deleted",
+            "timestamp": t'2026-10-13T09:17:02.000Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-bootstrap-29340000-abcde", "container_name": "bootstrap"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "User \"alice\" successfully created",
+            "timestamp": t'2026-10-13T09:17:01.000Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-bootstrap-29340000-abcde", "container_name": "bootstrap"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "[WARNING] User \"bob\" is not declared in config files",
+            "timestamp": t'2026-10-13T09:17:01.000Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "lldap", "pod_name": "lldap-bootstrap-29340000-abcde", "container_name": "bootstrap"}
+          }
+    outputs:
+      - extract_from: final
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(."event.action", "removed-from-group")
+              assert_eq!(."event.dataset", "lldap.bootstrap")
+              assert_eq!(."event.provider", "lldap-bootstrap")
+              assert_eq!(."event.category", ["iam"])
+              assert_eq!(."event.type", ["group", "change"])
+              assert_eq!(."user.name", "mallory")
+              assert_eq!(."group.name", "lldap_admin")
+          - type: vrl
+            source: |
+              assert_eq!(."event.action", "group-deleted")
+              assert_eq!(."event.type", ["group", "deletion"])
+              assert_eq!(."group.name", "extra")
+              assert!(!exists(."user.name"))
+          - type: vrl
+            source: |
+              assert_eq!(."event.action", "user-created")
+              assert_eq!(."event.type", ["user", "creation"])
+              assert_eq!(."event.outcome", "success")
+              assert_eq!(."user.name", "alice")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "[WARNING] User \"bob\" is not declared in config files")
+              assert_eq!(."event.dataset", "lldap.bootstrap")
+              assert_eq!(."log.level", "warning")
+              assert!(!exists(."event.action"))

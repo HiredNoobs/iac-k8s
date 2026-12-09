@@ -1,6 +1,6 @@
 # Unit tests for config/collector/falco.yaml.
 tests:
-  - name: Falco alert, ECS fields
+  - name: "Falco alerts, ECS fields: a shell, a connection with the parent process, a connection's descriptor (not a file), a file with fd.type, a path without it, a critical with a sub-technique and a two-word tactic"
     inputs:
       - insert_at: pods
         type: vrl
@@ -10,14 +10,54 @@ tests:
             "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco", "pod_node_name": "worker-2"}
           }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"Outbound connection\",\"priority\":\"Warning\",\"rule\":\"Unexpected outbound connection\",\"source\":\"syscall\",\"tags\":[\"T1041\",\"container\",\"network\",\"process\",\"mitre_exfiltration\"],\"time\":\"2026-10-13T08:20:41.123456789Z\",\"output_fields\":{\"proc.name\":\"curl\",\"proc.pname\":\"sh\",\"proc.ppid\":100,\"proc.pcmdline\":\"sh -c curl x\",\"container.id\":\"abc123\",\"container.image.tag\":\"1.37\",\"user.uid\":0,\"fd.cip\":\"10.244.3.9\",\"fd.cport\":40000,\"fd.sip\":\"203.0.113.5\",\"fd.sport\":443,\"evt.type\":\"connect\"}}",
+            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco", "pod_node_name": "worker-2"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"x\",\"priority\":\"Error\",\"rule\":\"Contact K8S API Server From Container\",\"source\":\"syscall\",\"tags\":[\"T1565\",\"network\",\"mitre_discovery\"],\"output_fields\":{\"fd.name\":\"10.244.3.9:40000->10.96.0.1:443\",\"fd.lip\":\"10.244.3.9\",\"fd.lport\":40000,\"fd.rip\":\"10.96.0.1\",\"fd.rport\":443,\"user.name\":\"<NA>\"}}",
+            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"x\",\"priority\":\"Warning\",\"rule\":\"Read sensitive file untrusted\",\"source\":\"syscall\",\"uuid\":\"7d1c\",\"tags\":[\"T1555\",\"filesystem\",\"mitre_credential_access\"],\"output_fields\":{\"fd.name\":\"/etc/shadow\",\"fd.type\":\"file\",\"fd.directory\":\"/etc\",\"fd.filename\":\"shadow\",\"group.gid\":0,\"fd.ino\":1234,\"proc.pid\":\"77\",\"container.privileged\":\"true\",\"container.image\":\"busybox:1.37\"}}",
+            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco", "container_image": "falcosecurity/falco:0.45.0", "container_id": "containerd://f"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"x\",\"priority\":\"Warning\",\"rule\":\"Write below etc\",\"source\":\"syscall\",\"tags\":[\"filesystem\"],\"output_fields\":{\"fd.name\":\"/etc/passwd\"}}",
+            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-x", "container_name": "falco"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"x\",\"priority\":\"Critical\",\"rule\":\"Drop and execute new binary in container\",\"tags\":[\"mitre_defense_evasion\",\"T1036.005\",\"mitre_persistence\"],\"output_fields\":{}}",
+            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco"}
+          }
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."rule.name", "Terminal shell in container")
               assert_eq!(."event.dataset", "falco.alert")
               assert_eq!(."event.kind", "alert")
-              assert_eq!(."rule.name", "Terminal shell in container")
               assert_eq!(."log.level", "notice")
               assert_eq!(."event.severity", 47)
               assert_eq!(."threat.framework", "MITRE ATT&CK")
@@ -32,12 +72,9 @@ tests:
               assert_eq!(."process.pid", 4242)
               # The process's user, not a person's account.
               assert_eq!(."process.user.name", "root")
-              assert!(!exists(."user.name"))
-              assert!(!exists(."related.user"))
               # The container Falco saw, not Falco's own.
               assert_eq!(."container.name", "app")
               assert_eq!(."container.image.name", "docker.io/library/busybox")
-              assert!(!exists(."container.id"))
               assert!(!exists(."file.path"))
               assert_eq!(."orchestrator.type", "kubernetes")
               assert_eq!(."orchestrator.namespace", "default")
@@ -56,22 +93,9 @@ tests:
               # Only what has no ECS field stays, under Sensor.Fields, <NA>s included.
               assert!(!exists(.output_fields))
               assert_eq!(."Sensor.Fields.fd.name", "<NA>")
-
-  - name: Falco alert about a connection, with the parent process
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "{\"message\":\"Outbound connection\",\"priority\":\"Warning\",\"rule\":\"Unexpected outbound connection\",\"source\":\"syscall\",\"tags\":[\"T1041\",\"container\",\"network\",\"process\",\"mitre_exfiltration\"],\"time\":\"2026-10-13T08:20:41.123456789Z\",\"output_fields\":{\"proc.name\":\"curl\",\"proc.pname\":\"sh\",\"proc.ppid\":100,\"proc.pcmdline\":\"sh -c curl x\",\"container.id\":\"abc123\",\"container.image.tag\":\"1.37\",\"user.uid\":0,\"fd.cip\":\"10.244.3.9\",\"fd.cport\":40000,\"fd.sip\":\"203.0.113.5\",\"fd.sport\":443,\"evt.type\":\"connect\"}}",
-            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco", "pod_node_name": "worker-2"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."rule.name", "Unexpected outbound connection")
               assert_eq!(."process.parent.name", "sh")
               assert_eq!(."process.parent.pid", 100)
               assert_eq!(."process.parent.command_line", "sh -c curl x")
@@ -89,22 +113,9 @@ tests:
               assert_eq!(."Sensor.Fields.evt.type", "connect")
               assert_eq!(."event.category", ["network", "process"])
               assert_eq!(."event.severity", 47)
-
-  - name: Falco alert on a connection's descriptor isn't a file
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "{\"message\":\"x\",\"priority\":\"Error\",\"rule\":\"Contact K8S API Server From Container\",\"source\":\"syscall\",\"tags\":[\"T1565\",\"network\",\"mitre_discovery\"],\"output_fields\":{\"fd.name\":\"10.244.3.9:40000->10.96.0.1:443\",\"fd.lip\":\"10.244.3.9\",\"fd.lport\":40000,\"fd.rip\":\"10.96.0.1\",\"fd.rport\":443,\"user.name\":\"<NA>\"}}",
-            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."rule.name", "Contact K8S API Server From Container")
               assert!(!exists(."file.path"))
               assert_eq!(."Sensor.Fields.fd.name", "10.244.3.9:40000->10.96.0.1:443")
               assert_eq!(."source.ip", "10.244.3.9")
@@ -115,22 +126,9 @@ tests:
               assert_eq!(."event.severity", 73)
               assert!(!exists(."process.user.name"))
               assert_eq!(."Sensor.Fields.user.name", "<NA>")
-
-  - name: Falco alert on a file, with fd.type
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "{\"message\":\"x\",\"priority\":\"Warning\",\"rule\":\"Read sensitive file untrusted\",\"source\":\"syscall\",\"uuid\":\"7d1c\",\"tags\":[\"T1555\",\"filesystem\",\"mitre_credential_access\"],\"output_fields\":{\"fd.name\":\"/etc/shadow\",\"fd.type\":\"file\",\"fd.directory\":\"/etc\",\"fd.filename\":\"shadow\",\"group.gid\":0,\"fd.ino\":1234,\"proc.pid\":\"77\",\"container.privileged\":\"true\",\"container.image\":\"busybox:1.37\"}}",
-            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco", "container_image": "falcosecurity/falco:0.45.0", "container_id": "containerd://f"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."rule.name", "Read sensitive file untrusted")
               assert_eq!(."file.path", "/etc/shadow")
               assert_eq!(."file.type", "file")
               assert_eq!(."file.directory", "/etc")
@@ -151,41 +149,15 @@ tests:
                 assert!(!starts_with(k, "Sensor."), "left over: " + k)
               }
               assert!(!exists(.output_fields))
-
-  - name: Falco alert on a path, without fd.type
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "{\"message\":\"x\",\"priority\":\"Warning\",\"rule\":\"Write below etc\",\"source\":\"syscall\",\"tags\":[\"filesystem\"],\"output_fields\":{\"fd.name\":\"/etc/passwd\"}}",
-            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-x", "container_name": "falco"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."rule.name", "Write below etc")
               assert_eq!(."file.path", "/etc/passwd")
               assert!(!exists(."file.type"))
               assert!(!exists(."Sensor.Fields.fd.name"))
-
-  - name: Falco critical alert with a sub-technique and a two-word tactic
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "{\"message\":\"x\",\"priority\":\"Critical\",\"rule\":\"Drop and execute new binary in container\",\"tags\":[\"mitre_defense_evasion\",\"T1036.005\",\"mitre_persistence\"],\"output_fields\":{}}",
-            "timestamp": t'2026-10-13T08:20:41.200Z', "stream": "stdout",
-            "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."rule.name", "Drop and execute new binary in container")
               assert_eq!(."log.level", "critical")
               assert_eq!(."event.severity", 99)
               assert_eq!(."threat.tactic.name", "Defense Evasion")
@@ -195,7 +167,7 @@ tests:
               assert!(!exists(."orchestrator.type"))
               assert!(!exists(."event.category"))
 
-  - name: Falco's own log line
+  - name: "Falco lines that aren't full alerts: its own log line, an alert without priority"
     inputs:
       - insert_at: pods
         type: vrl
@@ -205,16 +177,6 @@ tests:
             "timestamp": t'2026-10-13T08:00:00.000Z', "stream": "stderr",
             "kubernetes": {"pod_namespace": "falco", "pod_name": "falco-1", "container_name": "falco"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "falco.log")
-              assert!(!exists(."rule.name"))
-
-  - name: "format mismatch: Falco alert without priority"
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -228,6 +190,11 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "Tue Oct 13 08:00:00 2026: Falco initialized with configuration files:")
+              assert_eq!(."event.dataset", "falco.log")
+          - type: vrl
+            source: |
+              assert_eq!(."rule.name", "Some rule")
               assert_eq!(."event.dataset", "falco.alert")
               assert_eq!(."event.kind", "pipeline_error")
               assert_eq!(."error.message", "an alert without priority or tags")

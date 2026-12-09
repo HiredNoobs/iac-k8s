@@ -1,6 +1,6 @@
 # Unit tests for config/collector/vaultwarden.yaml.
 tests:
-  - name: Vaultwarden failed login
+  - name: "Vaultwarden's prefixed lines: failed logins with and without a username, a WebSocket line (the sample)"
     inputs:
       - insert_at: pods
         type: vrl
@@ -10,22 +10,6 @@ tests:
             "timestamp": t'2026-10-13T12:20:01.124Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "vaultwarden", "pod_name": "vaultwarden-0", "container_name": "vaultwarden"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "vaultwarden.log")
-              assert_eq!(."log.level", "error")
-              assert_eq!(."log.logger", "vaultwarden::api::identity")
-              assert_eq!(."event.action", "password-login")
-              assert_eq!(."event.type", ["start"])
-              assert_eq!(."event.outcome", "failure")
-              assert_eq!(."source.ip", "192.168.50.140")
-              assert_eq!(."user.name", "bob@example.com")
-
-  - name: Vaultwarden failed login without a username
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -34,17 +18,6 @@ tests:
             "timestamp": t'2026-10-13T12:20:02.124Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "vaultwarden", "pod_name": "vaultwarden-0", "container_name": "vaultwarden"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.action", "password-login")
-              assert_eq!(."source.ip", "192.168.50.140")
-              assert!(!exists(."user.name"))
-
-  - name: Vaultwarden WebSocket line (the sample)
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -58,11 +31,29 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "[2026-10-13 12:20:01.123][vaultwarden::api::identity][ERROR] Username or password is incorrect. Try again. IP: 192.168.50.140. Username: bob@example.com.")
+              assert_eq!(."event.dataset", "vaultwarden.log")
+              assert_eq!(."log.level", "error")
+              assert_eq!(."log.logger", "vaultwarden::api::identity")
+              assert_eq!(."event.action", "password-login")
+              assert_eq!(."event.type", ["start"])
+              assert_eq!(."event.outcome", "failure")
+              assert_eq!(."source.ip", "192.168.50.140")
+              assert_eq!(."user.name", "bob@example.com")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "[2026-10-13 12:20:02.123][vaultwarden::api::identity][ERROR] Username or password is incorrect. Try again. IP: 192.168.50.140. Username: .")
+              assert_eq!(."event.action", "password-login")
+              assert_eq!(."source.ip", "192.168.50.140")
+              assert!(!exists(."user.name"))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "[2026-10-13 12:16:49.552][vaultwarden::api::notifications][INFO] Closing WS connection from 192.168.50.140")
               assert_eq!(."log.level", "info")
               assert_eq!(."source.ip", "192.168.50.140")
               assert!(!exists(."event.action"))
 
-  - name: "format mismatch: Vaultwarden bracketed line without its prefix"
+  - name: "Vaultwarden's lines without its prefix: a bracketed one is a format mismatch, the banner and an error's cause aren't"
     inputs:
       - insert_at: pods
         type: vrl
@@ -72,15 +63,6 @@ tests:
             "timestamp": t'2026-10-13T12:16:49.553Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "vaultwarden", "pod_name": "vaultwarden-0", "container_name": "vaultwarden"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."error.type", "format_mismatch")
-
-  - name: Vaultwarden banner line is fine
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -89,15 +71,6 @@ tests:
             "timestamp": t'2026-10-13T12:16:49.553Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "vaultwarden", "pod_name": "vaultwarden-0", "container_name": "vaultwarden"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.kind", "event")
-
-  - name: Vaultwarden error's cause line is fine
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -111,4 +84,13 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "[2026-10-13 12:16:49.552] [INFO] Closing WS connection")
+              assert_eq!(."error.type", "format_mismatch")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "/--------------------------------------------------------------------\\")
+              assert_eq!(."event.kind", "event")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "[CAUSE] reqwest::Error {")
               assert_eq!(."event.kind", "event")

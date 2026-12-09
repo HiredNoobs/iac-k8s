@@ -15,8 +15,8 @@
 #                      unary|stream <status>[ {<authorisation>}][ (<metadata>)]": the method as
 #                      event.action, the code as Rpc.Grpc.StatusCode (custom), the authorisation
 #                      reason as Rpc.Authorization (custom), the caller from the metadata
-#   dns-resolve-cache  each query and response, as CoreDNS (coredns.yaml); only failed answers
-#                      are kept (talos_kept)
+#   dns-resolve-cache  each query and response as dns.* (as Elastic's CoreDNS integration); only
+#                      failed answers are kept (talos_kept)
 #   syslogd            what processes on the node send to /dev/log (the QEMU guest agent): its
 #                      content as _msg, the syslog header as log.syslog.*
 #   auditd             the kernel's audit records, one event each in talos.audit

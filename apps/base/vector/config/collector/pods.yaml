@@ -97,9 +97,5 @@ transforms:
       falco: .kubernetes.namespace == "falco" && .kubernetes.container.name == "falco"
       lldap: .kubernetes.namespace == "lldap" && includes(["lldap", "bootstrap"], .kubernetes.container.name)
       vaultwarden: .kubernetes.namespace == "vaultwarden" && .kubernetes.container.name == "vaultwarden"
-      coredns: .kubernetes.namespace == "kube-system" && .kubernetes.container.name == "coredns"
-      mealie: .kubernetes.namespace == "mealie" && .kubernetes.container.name == "mealie"
-      grafana: .kubernetes.namespace == "monitoring" && .kubernetes.container.name == "grafana"
-      ghostunnel: .kubernetes.namespace == "lldap" && .kubernetes.container.name == "ghostunnel"
       kubectl: .kubernetes.namespace == "kubectl" && .kubernetes.container.name == "events"
       hubble: .kubernetes.namespace == "kube-system" && .kubernetes.container.name == "cilium-agent" && is_object(.flow)

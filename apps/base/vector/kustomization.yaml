@@ -22,18 +22,14 @@ configMapGenerator:
     files:
       - config/common/pipeline.yaml
       - config/collector/authelia.yaml
-      - config/collector/coredns.yaml
       - config/collector/envoy.yaml
       - config/collector/falco.yaml
       - config/collector/generic.yaml
-      - config/collector/ghostunnel.yaml
-      - config/collector/grafana.yaml
       - config/collector/handoff.yaml
       - config/collector/hubble.yaml
       - config/collector/kubernetes-audit.yaml
       - config/collector/kubernetes-events.yaml
       - config/collector/lldap.yaml
-      - config/collector/mealie.yaml
       - config/collector/pods.yaml
       - config/collector/talos.yaml
       - config/collector/talos-audit.yaml
