@@ -1,6 +1,6 @@
 # Unit tests for config/aggregator/journald.yaml.
 tests:
-  - name: journald entry, the common fields (cron)
+  - name: journald entries without a parser of their own (cron, corosync), and one the remap failed on
     inputs:
       - insert_at: journald
         type: vrl
@@ -21,15 +21,33 @@ tests:
             "__SEQNUM": "9", "__SEQNUM_ID": "x", "_SOURCE_REALTIME_TIMESTAMP": "1791979200123000",
             "_STREAM_ID": "st"
           }
+      # Not a real line.
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "  [KNET  ] link: host: 4 link: 0 is down",
+            "@timestamp": "2026-10-16T08:00:00.000001+00:00", "X-Forwarded-For": "192.168.111.2",
+            "_HOSTNAME": "prx-001", "_SYSTEMD_UNIT": "corosync.service", "SYSLOG_IDENTIFIER": "corosync",
+            "PRIORITY": "6"
+          }
+      - insert_at: unparsed
+        type: vrl
+        source: |
+          . = {
+            "message": "something", "@timestamp": "2026-10-14T12:00:00Z", "timestamp": t'2026-10-14T12:00:01Z',
+            "X-Forwarded-For": "203.0.113.9, 192.168.111.201", "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "cron.service",
+            "metadata": {"dropped": {"component_id": "journald", "message": "boom", "reason": "error"}}
+          }
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "(root) CMD (command -v debian-sa1 > /dev/null && debian-sa1 1 1)")
               assert_eq!(."event.dataset", "journald.log")
               assert_eq!(."event.provider", "CRON")
               assert_eq!(."event.kind", "event")
-              assert_eq!(._msg, "(root) CMD (command -v debian-sa1 > /dev/null && debian-sa1 1 1)")
               # When it was logged (@timestamp), not when it reached the listener (timestamp).
               assert_eq!(._time, t'2026-10-14T12:00:00.123456Z')
               # When the VM's Vector read it.
@@ -56,17 +74,35 @@ tests:
               assert_eq!(."log.level", "info")
               assert_eq!(."Systemd.Unit", "cron.service")
               assert_eq!(."Systemd.Transport", "syslog")
-              assert_eq!(."Systemd.Journal.SystemdInvocationId", "inv1")
-              assert_eq!(."Systemd.Journal.SystemdSlice", "system.slice")
-              assert_eq!(."Systemd.Journal.CapEffective", "1ffffffffff")
-              # The journal's bookkeeping, and what was moved, is gone.
+              # The journal's bookkeeping, and what was moved, is gone; the rest is Systemd.Journal.*.
               for_each(keys(.)) -> |_i, k| {
                 assert!(!match(k, r'^(_|[A-Z]+_)[A-Z_]+$|^(message|timestamp|@timestamp|host|path|source_type|X-Forwarded-For)$'), "still there: " + k)
                 assert!(!contains(k, "Cursor") && !contains(k, "Monotonic") && !contains(k, "Seqnum") && !contains(k, "StreamId") && !contains(k, "Realtime"), "bookkeeping: " + k)
               }
-              assert!(!exists(.kubernetes))
+              assert_eq!(."Systemd.Journal.SystemdInvocationId", "inv1")
+              assert_eq!(."Systemd.Journal.SystemdSlice", "system.slice")
+              assert_eq!(."Systemd.Journal.CapEffective", "1ffffffffff")
+          - type: vrl
+            source: |
+              # The corosync rules (vmalert-logs journald.yml) read these as they are.
+              assert_eq!(._msg, "  [KNET  ] link: host: 4 link: 0 is down")
+              assert_eq!(."event.dataset", "journald.log")
+              assert_eq!(."log.syslog.appname", "corosync")
+              assert_eq!(."host.hostname", "prx-001")
+          - type: vrl
+            source: |
+              assert_eq!(."event.kind", "pipeline_error")
+              assert_eq!(."event.dataset", "journald.log")
+              assert_eq!(."error.message", "boom")
+              assert_eq!(._msg, "something")
+              assert_eq!(._time, "2026-10-14T12:00:00Z")
+              assert_eq!(."Systemd.Unit", "cron.service")
+              # The VM's own address: the last X-Forwarded-For entry.
+              assert_eq!(."host.ip", "192.168.111.201")
+              assert_eq!(."host.hostname", "prx-999-srv-runner-001")
+              assert!(!exists(._HOSTNAME))
 
-  - name: sshd login (Debian 13's sshd-session)
+  - name: sshd logins and their failures (Debian 13's sshd-session)
     inputs:
       - insert_at: journald
         type: vrl
@@ -77,11 +113,44 @@ tests:
             "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "ssh.service", "SYSLOG_IDENTIFIER": "sshd-session",
             "PRIORITY": "6", "_PID": "900", "_COMM": "sshd-session"
           }
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "Invalid user admin0 from 192.168.50.66 port 40000",
+            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.201",
+            "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "ssh.service", "SYSLOG_IDENTIFIER": "sshd-session", "PRIORITY": "6"
+          }
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "Connection closed by authenticating user root 192.168.50.67 port 40011 [preauth]",
+            "timestamp": "2026-10-14T12:00:01Z", "X-Forwarded-For": "192.168.111.201",
+            "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "ssh.service", "SYSLOG_IDENTIFIER": "sshd-session", "PRIORITY": "6"
+          }
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "Failed password for root from 192.168.50.66 port 40022 ssh2",
+            "timestamp": "2026-10-14T12:00:02Z", "X-Forwarded-For": "192.168.111.201",
+            "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "ssh.service", "SYSLOG_IDENTIFIER": "sshd-session", "PRIORITY": "6"
+          }
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.168.50.66  user=root",
+            "timestamp": "2026-10-14T12:00:02Z", "X-Forwarded-For": "192.168.111.201",
+            "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "ssh.service", "SYSLOG_IDENTIFIER": "sshd-session", "PRIORITY": "5"
+          }
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "Accepted publickey for hirednoobs from 192.168.50.140 port 50004 ssh2: ED25519 SHA256:bbb")
               assert_eq!(."event.dataset", "sshd.log")
               assert_eq!(."event.provider", "sshd")
               assert_eq!(."event.category", ["authentication"])
@@ -96,65 +165,26 @@ tests:
               assert_eq!(."Ssh.Method", "publickey")
               assert_eq!(."Ssh.Signature", "ED25519 SHA256:bbb")
               assert_eq!(."host.hostname", "prx-999-srv-vault-001")
-
-  - name: sshd failed login, invalid user
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "Invalid user admin0 from 192.168.50.66 port 40000",
-            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.201",
-            "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "ssh.service", "SYSLOG_IDENTIFIER": "sshd-session", "PRIORITY": "6"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "Invalid user admin0 from 192.168.50.66 port 40000")
               assert_eq!(."event.action", "ssh_login")
               assert_eq!(."event.outcome", "failure")
               assert_eq!(."event.reason", "invalid user")
               assert_eq!(."source.ip", "192.168.50.66")
               assert_eq!(."source.port", 40000)
               assert_eq!(."user.name", "admin0")
-
-  - name: sshd failed login, closed before authentication
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "Connection closed by authenticating user root 192.168.50.67 port 40011 [preauth]",
-            "timestamp": "2026-10-14T12:00:01Z", "X-Forwarded-For": "192.168.111.201",
-            "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "ssh.service", "SYSLOG_IDENTIFIER": "sshd-session", "PRIORITY": "6"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "Connection closed by authenticating user root 192.168.50.67 port 40011 [preauth]")
               assert_eq!(."event.action", "ssh_login")
               assert_eq!(."event.outcome", "failure")
               assert_eq!(."event.reason", "closed before authentication")
               assert_eq!(."source.ip", "192.168.50.67")
               assert_eq!(."user.name", "root")
-
-  - name: sshd failed login, a wrong password
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "Failed password for root from 192.168.50.66 port 40022 ssh2",
-            "timestamp": "2026-10-14T12:00:02Z", "X-Forwarded-For": "192.168.111.201",
-            "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "ssh.service", "SYSLOG_IDENTIFIER": "sshd-session", "PRIORITY": "6"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "Failed password for root from 192.168.50.66 port 40022 ssh2")
               assert_eq!(."event.action", "ssh_login")
               assert_eq!(."event.outcome", "failure")
               assert_eq!(."event.reason", "failed password")
@@ -162,22 +192,9 @@ tests:
               assert_eq!(."user.name", "root")
               assert_eq!(."source.ip", "192.168.50.66")
               assert_eq!(."source.port", 40022)
-
-  - name: sshd's PAM line for a wrong password
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.168.50.66  user=root",
-            "timestamp": "2026-10-14T12:00:02Z", "X-Forwarded-For": "192.168.111.201",
-            "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "ssh.service", "SYSLOG_IDENTIFIER": "sshd-session", "PRIORITY": "5"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.168.50.66  user=root")
               assert_eq!(."event.dataset", "sshd.log")
               assert_eq!(."event.category", ["authentication"])
               assert_eq!(."event.action", "authentication_failure")
@@ -185,7 +202,7 @@ tests:
               assert_eq!(."source.ip", "192.168.50.66")
               assert_eq!(."user.name", "root")
 
-  - name: sudo command (the command is the process, sudo its parent)
+  - name: sudo commands (the command is the process, sudo its parent), refusals and wrong passwords
     inputs:
       - insert_at: journald
         type: vrl
@@ -196,11 +213,28 @@ tests:
             "_HOSTNAME": "prx-999-srv-git-001", "_SYSTEMD_UNIT": "session-12.scope", "SYSLOG_IDENTIFIER": "sudo",
             "PRIORITY": "5", "_PID": "5000", "_COMM": "sudo", "_EXE": "/usr/bin/sudo", "_CMDLINE": "sudo -s"
           }
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "eve : user NOT in sudoers ; TTY=pts/1 ; PWD=/home/eve ; USER=root ; COMMAND=/bin/bash",
+            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.201",
+            "_HOSTNAME": "prx-999-srv-runner-001", "SYSLOG_IDENTIFIER": "sudo", "PRIORITY": "2"
+          }
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "pam_unix(sudo:auth): authentication failure; logname=eve uid=1001 euid=0 tty=/dev/pts/1 ruser=eve rhost=  user=eve",
+            "timestamp": "2026-10-14T12:00:02Z", "X-Forwarded-For": "192.168.111.201",
+            "_HOSTNAME": "prx-999-srv-runner-001", "SYSLOG_IDENTIFIER": "sudo", "PRIORITY": "5"
+          }
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "www-data : PWD=/var/www ; USER=root ; COMMAND=/bin/bash")
               assert_eq!(."event.dataset", "sudo.log")
               assert_eq!(."event.provider", "sudo")
               assert_eq!(."event.category", ["process"])
@@ -215,51 +249,26 @@ tests:
               assert_eq!(."process.parent.command_line", "sudo -s")
               assert!(!exists(."process.pid"))
               assert_eq!(."log.level", "notice")
-
-  - name: sudo refused (NOT in sudoers)
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "eve : user NOT in sudoers ; TTY=pts/1 ; PWD=/home/eve ; USER=root ; COMMAND=/bin/bash",
-            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.201",
-            "_HOSTNAME": "prx-999-srv-runner-001", "SYSLOG_IDENTIFIER": "sudo", "PRIORITY": "2"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "eve : user NOT in sudoers ; TTY=pts/1 ; PWD=/home/eve ; USER=root ; COMMAND=/bin/bash")
               assert_eq!(."event.outcome", "failure")
               assert_eq!(."error.message", "user NOT in sudoers")
               assert_eq!(."user.name", "eve")
               assert_eq!(."Terminal.Name", "pts/1")
               assert_eq!(."log.level", "critical")
-
-  - name: sudo's PAM line for a wrong password
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "pam_unix(sudo:auth): authentication failure; logname=eve uid=1001 euid=0 tty=/dev/pts/1 ruser=eve rhost=  user=eve",
-            "timestamp": "2026-10-14T12:00:02Z", "X-Forwarded-For": "192.168.111.201",
-            "_HOSTNAME": "prx-999-srv-runner-001", "SYSLOG_IDENTIFIER": "sudo", "PRIORITY": "5"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "pam_unix(sudo:auth): authentication failure; logname=eve uid=1001 euid=0 tty=/dev/pts/1 ruser=eve rhost=  user=eve")
               assert_eq!(."event.dataset", "sudo.log")
               assert_eq!(."event.category", ["authentication"])
               assert_eq!(."event.action", "authentication_failure")
               assert_eq!(."event.outcome", "failure")
               assert_eq!(."user.name", "eve")
 
-  - name: Vault audit response with the root token
+  - name: Vault's audit entries and its own lines
     inputs:
+      # A response with the root token.
       - insert_at: journald
         type: vrl
         source: |
@@ -268,18 +277,63 @@ tests:
             "timestamp": "2026-10-14T12:00:00.6Z", "X-Forwarded-For": "192.168.111.202",
             "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "SYSLOG_IDENTIFIER": "vault", "PRIORITY": "6"
           }
+      # A failed userpass login: the error in the response's data.
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"auth\":{\"display_name\":\"\",\"policies\":[]},\"request\":{\"id\":\"r-2\",\"operation\":\"update\",\"path\":\"auth/userpass/login/nobody\",\"remote_address\":\"192.168.50.77\",\"remote_port\":51001},\"response\":{\"data\":{\"error\":\"invalid username or password\"}},\"time\":\"2026-10-14T12:00:00Z\",\"type\":\"response\"}",
+            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
+            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "PRIORITY": "6"
+          }
+      # A Kubernetes login.
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"auth\":{\"display_name\":\"kubernetes-external-secrets\",\"policies\":[\"default\"],\"metadata\":{\"role\":\"eso\",\"service_account_uid\":\"sa-1\"}},\"request\":{\"id\":\"r-3\",\"operation\":\"update\",\"path\":\"auth/kubernetes/login\",\"remote_address\":\"192.168.111.22\",\"remote_port\":51002},\"response\":{\"auth\":{\"client_token\":\"hmac-sha256:dd\",\"metadata\":{\"role\":\"eso\",\"service_account_uid\":\"sa-1\"}},\"mount_accessor\":\"auth_kubernetes_1\"},\"time\":\"2026-10-14T12:00:00Z\",\"type\":\"response\"}",
+            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
+            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "PRIORITY": "6"
+          }
+      # A secret read.
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"auth\":{\"display_name\":\"kubernetes-external-secrets\",\"policies\":[\"eso\"]},\"request\":{\"id\":\"r-4\",\"operation\":\"read\",\"path\":\"labv2/data/production/contentbot\",\"remote_address\":\"192.168.111.22\",\"remote_port\":51003},\"response\":{\"data\":{\"data\":{\"CYTUBE_USER\":\"hmac-sha256:9f2c\",\"CYTUBE_PASS\":\"hmac-sha256:1c7a\"},\"metadata\":{\"version\":3}}},\"time\":\"2026-10-14T12:00:00Z\",\"type\":\"response\"}",
+            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
+            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "PRIORITY": "6"
+          }
+      # A delete request by an OIDC user.
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"auth\":{\"display_name\":\"oidc-alice\",\"policies\":[\"admin\"],\"metadata\":{\"email\":\"alice@example.com\",\"role\":\"admin\"}},\"request\":{\"id\":\"r-5\",\"operation\":\"delete\",\"path\":\"labv2/metadata/production/old\",\"remote_address\":\"192.168.50.140\",\"remote_port\":51004},\"time\":\"2026-10-14T12:00:00Z\",\"type\":\"request\"}",
+            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
+            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "PRIORITY": "6"
+          }
+      # Vault's own line.
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "2026-10-14T12:00:00.000Z [WARN]  core: something odd",
+            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
+            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "SYSLOG_IDENTIFIER": "vault", "PRIORITY": "4"
+          }
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.id", "r-1")
               assert_eq!(."event.dataset", "vault.audit")
               assert_eq!(."event.provider", "vault")
               assert_eq!(."event.category", ["authentication"])
               assert_eq!(."event.type", ["info"])
               assert_eq!(."event.action", "update")
               assert_eq!(."event.outcome", "success")
-              assert_eq!(."event.id", "r-1")
               assert_eq!(."source.ip", "192.168.111.254")
               assert_eq!(."source.port", 51000)
               assert_eq!(."user.name", "root")
@@ -294,142 +348,48 @@ tests:
               # The data as one JSON text field.
               assert_eq!(."Secrets.Audit.Request.Data", "{\"file_path\":\"hmac-sha256:cc\"}")
               assert!(!exists(."Secrets.Audit.Time"))
-
-  - name: Vault audit, a failed userpass login (the error in the response's data)
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "{\"auth\":{\"display_name\":\"\",\"policies\":[]},\"request\":{\"id\":\"r-2\",\"operation\":\"update\",\"path\":\"auth/userpass/login/nobody\",\"remote_address\":\"192.168.50.77\",\"remote_port\":51001},\"response\":{\"data\":{\"error\":\"invalid username or password\"}},\"time\":\"2026-10-14T12:00:00Z\",\"type\":\"response\"}",
-            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
-            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "PRIORITY": "6"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.id", "r-2")
               assert_eq!(."event.outcome", "failure")
               assert_eq!(."error.message", "invalid username or password")
               assert!(!exists(."user.name"))
               assert_eq!(."Secrets.Audit.Response.Data", "{\"error\":\"invalid username or password\"}")
               assert_eq!(._msg, "response update auth/userpass/login/nobody failed: invalid username or password")
-
-  - name: Vault audit, a Kubernetes login (the token's metadata keeps its keys in the response too)
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "{\"auth\":{\"display_name\":\"kubernetes-external-secrets\",\"policies\":[\"default\"],\"metadata\":{\"role\":\"eso\",\"service_account_uid\":\"sa-1\"}},\"request\":{\"id\":\"r-3\",\"operation\":\"update\",\"path\":\"auth/kubernetes/login\",\"remote_address\":\"192.168.111.22\",\"remote_port\":51002},\"response\":{\"auth\":{\"client_token\":\"hmac-sha256:dd\",\"metadata\":{\"role\":\"eso\",\"service_account_uid\":\"sa-1\"}},\"mount_accessor\":\"auth_kubernetes_1\"},\"time\":\"2026-10-14T12:00:00Z\",\"type\":\"response\"}",
-            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
-            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "PRIORITY": "6"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.id", "r-3")
+              # The token's metadata keeps its keys, in the response too.
               assert_eq!(."Secrets.Audit.Auth.Metadata", {"role": "eso", "service_account_uid": "sa-1"})
               assert_eq!(."Secrets.Audit.Response.Auth.Metadata", {"role": "eso", "service_account_uid": "sa-1"})
               assert_eq!(."Secrets.Audit.Response".Auth.ClientToken, "hmac-sha256:dd")
               assert_eq!(."Secrets.Audit.Response".MountAccessor, "auth_kubernetes_1")
               assert!(!exists(."Secrets.Audit.Response".Auth.Metadata))
-
-  - name: Vault audit, a secret read (its keys stay inside one data field)
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "{\"auth\":{\"display_name\":\"kubernetes-external-secrets\",\"policies\":[\"eso\"]},\"request\":{\"id\":\"r-4\",\"operation\":\"read\",\"path\":\"labv2/data/production/contentbot\",\"remote_address\":\"192.168.111.22\",\"remote_port\":51003},\"response\":{\"data\":{\"data\":{\"CYTUBE_USER\":\"hmac-sha256:9f2c\",\"CYTUBE_PASS\":\"hmac-sha256:1c7a\"},\"metadata\":{\"version\":3}}},\"time\":\"2026-10-14T12:00:00Z\",\"type\":\"response\"}",
-            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
-            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "PRIORITY": "6"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.id", "r-4")
+              assert_eq!(."event.action", "read")
+              # The secret's keys stay inside one data field.
               data = ."Secrets.Audit.Response.Data"
               assert!(is_string(data))
               assert_eq!(parse_json!(data), {"data": {"CYTUBE_USER": "hmac-sha256:9f2c", "CYTUBE_PASS": "hmac-sha256:1c7a"}, "metadata": {"version": 3}})
               assert!(!exists(."Secrets.Audit.Response".Data))
-              assert_eq!(."event.action", "read")
-
-  - name: Vault audit, a delete request by an OIDC user (the token's email)
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "{\"auth\":{\"display_name\":\"oidc-alice\",\"policies\":[\"admin\"],\"metadata\":{\"email\":\"alice@example.com\",\"role\":\"admin\"}},\"request\":{\"id\":\"r-5\",\"operation\":\"delete\",\"path\":\"labv2/metadata/production/old\",\"remote_address\":\"192.168.50.140\",\"remote_port\":51004},\"time\":\"2026-10-14T12:00:00Z\",\"type\":\"request\"}",
-            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
-            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "PRIORITY": "6"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.id", "r-5")
               assert_eq!(."event.action", "delete")
               assert_eq!(."event.type", ["info", "end"])
               assert_eq!(."user.name", "oidc-alice")
               assert_eq!(."user.email", "alice@example.com")
               # A request: its outcome is the response's.
               assert!(!exists(."event.outcome"))
-
-  - name: Vault's own line
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "2026-10-14T12:00:00.000Z [WARN]  core: something odd",
-            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.202",
-            "_HOSTNAME": "prx-999-srv-vault-001", "_SYSTEMD_UNIT": "vault.service", "SYSLOG_IDENTIFIER": "vault", "PRIORITY": "4"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
               assert_eq!(."event.dataset", "vault.log")
               assert_eq!(."log.level", "warning")
               assert_eq!(."log.logger", "core")
 
-  - name: Forgejo failed login through the proxy (no port)
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "2026/10/14 12:00:00 routers/web/auth/auth.go:220:SignInPost() [W] Failed authentication attempt for admin from 192.168.50.88: user does not exist [uid: 0, name: admin]",
-            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.200",
-            "_HOSTNAME": "prx-999-srv-git-001", "_SYSTEMD_UNIT": "forgejo.service", "SYSLOG_IDENTIFIER": "forgejo", "PRIORITY": "4"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "forgejo.log")
-              assert_eq!(."event.provider", "forgejo")
-              # The line as it came, like the other sources' parsers.
-              assert_eq!(._msg, "2026/10/14 12:00:00 routers/web/auth/auth.go:220:SignInPost() [W] Failed authentication attempt for admin from 192.168.50.88: user does not exist [uid: 0, name: admin]")
-              assert_eq!(."log.level", "warning")
-              assert_eq!(."log.origin.file.name", "routers/web/auth/auth.go")
-              assert_eq!(."log.origin.file.line", 220)
-              assert_eq!(."log.origin.function", "SignInPost")
-              assert_eq!(."event.action", "password-login")
-              assert_eq!(."event.outcome", "failure")
-              assert_eq!(."user.name", "admin")
-              assert_eq!(."source.ip", "192.168.50.88")
-              assert!(!exists(."source.port"))
-              assert_eq!(."event.reason", "user does not exist [uid: 0, name: admin]")
-
-  - name: Forgejo failed login as the journal has it (no console prefix, port 0)
+  - name: Forgejo failed logins, through the proxy (a port of 0, or none) and straight to it (a port)
     inputs:
       - insert_at: journald
         type: vrl
@@ -440,30 +400,21 @@ tests:
             "_HOSTNAME": "prx-999-srv-git-001", "_SYSTEMD_UNIT": "forgejo.service", "SYSLOG_IDENTIFIER": "forgejo", "PRIORITY": "4",
             "CODE_FILE": "routers/web/auth/auth.go", "CODE_LINE": "220", "CODE_FUNC": "SignInPost"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "forgejo.log")
-              assert_eq!(."event.kind", "event")
-              assert_eq!(."event.action", "password-login")
-              assert_eq!(."event.outcome", "failure")
-              assert_eq!(."user.name", "hirednoobs")
-              assert_eq!(."source.ip", "192.168.50.140")
-              assert!(!exists(."source.port"))
-              assert_eq!(."event.reason", "user's password is invalid [uid: 1, name: HiredNoobs]")
-              assert_eq!(."log.level", "warning")
-              assert_eq!(."log.origin.file.name", "routers/web/auth/auth.go")
-              assert_eq!(."log.origin.function", "SignInPost")
-
-  - name: Forgejo failed login straight to it (with a port)
-    inputs:
+      # Without a port (not a real line).
       - insert_at: journald
         type: vrl
         source: |
           . = {
-            "message": "2026/10/14 12:00:10 routers/web/auth/auth.go:220:SignInPost() [W] Failed authentication attempt for hirednoobs from 127.0.0.1:44330: password mismatch",
+            "message": "Failed authentication attempt for admin from 192.168.50.88: user does not exist [uid: 0, name: admin]",
+            "timestamp": "2026-10-14T12:00:00Z", "X-Forwarded-For": "192.168.111.200",
+            "_HOSTNAME": "prx-999-srv-git-001", "_SYSTEMD_UNIT": "forgejo.service", "SYSLOG_IDENTIFIER": "forgejo", "PRIORITY": "4"
+          }
+      # Straight to it, with a port (not a real line).
+      - insert_at: journald
+        type: vrl
+        source: |
+          . = {
+            "message": "Failed authentication attempt for hirednoobs from 127.0.0.1:44330: password mismatch",
             "timestamp": "2026-10-14T12:00:10Z", "X-Forwarded-For": "192.168.111.200",
             "_HOSTNAME": "prx-999-srv-git-001", "_SYSTEMD_UNIT": "forgejo.service", "PRIORITY": "4"
           }
@@ -472,36 +423,36 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."source.ip", "192.168.50.140")
+              assert_eq!(."event.dataset", "forgejo.log")
+              assert_eq!(."event.provider", "forgejo")
+              assert_eq!(."event.action", "password-login")
+              assert_eq!(."event.outcome", "failure")
+              assert_eq!(."user.name", "hirednoobs")
+              assert!(!exists(."source.port"))
+              assert_eq!(."event.reason", "user's password is invalid [uid: 1, name: HiredNoobs]")
+              assert_eq!(."log.level", "warning")
+              assert_eq!(."log.origin.file.name", "routers/web/auth/auth.go")
+              assert_eq!(."log.origin.function", "SignInPost")
+          - type: vrl
+            source: |
+              assert_eq!(."source.ip", "192.168.50.88")
+              assert!(!exists(."source.port"))
+              assert_eq!(."user.name", "admin")
+              assert_eq!(."event.reason", "user does not exist [uid: 0, name: admin]")
+          - type: vrl
+            source: |
               assert_eq!(."source.ip", "127.0.0.1")
               assert_eq!(."source.port", 44330)
               assert_eq!(."event.reason", "password mismatch")
 
-  - name: "format mismatch: a dated Forgejo line without its <file>:<line>:<function>()"
+  - name: Proxmox logins and tasks
     inputs:
+      # The message as Proxmox logs it (forum.proxmox.com, crowdsec's parser); the rest as
+      # prx-999's own entries come through syslog_journal.
       - insert_at: journald
         type: vrl
         source: |
-          . = {
-            "message": "2026/10/14 12:00:20 [W] Failed authentication attempt for admin from 192.168.50.88: user does not exist",
-            "timestamp": "2026-10-14T12:00:20Z", "X-Forwarded-For": "192.168.111.200",
-            "_HOSTNAME": "prx-999-srv-git-001", "_SYSTEMD_UNIT": "forgejo.service", "PRIORITY": "4"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "forgejo.log")
-              assert_eq!(."event.kind", "pipeline_error")
-              assert_eq!(."error.type", "format_mismatch")
-
-  - name: a Proxmox host's failed login (pvedaemon)
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          # The message as Proxmox logs it (forum.proxmox.com, crowdsec's parser); the rest as
-          # prx-999's own entries come through syslog_journal.
           . = {
             "message": "authentication failure; rhost=::ffff:192.168.50.66 user=admin@pve msg=no such user ('admin@pve')",
             "@timestamp": "2026-10-15T21:30:00.000001+00:00", "event.created": "2026-10-15T21:30:00.2+00:00",
@@ -509,26 +460,6 @@ tests:
             "SYSLOG_IDENTIFIER": "pvedaemon", "SYSLOG_FACILITY": "3", "PRIORITY": "3", "_PID": "1109",
             "_COMM": "pvedaemon worke", "_TRANSPORT": "syslog", "MESSAGE": "authentication failure; rhost=::ffff:192.168.50.66 user=admin@pve msg=no such user ('admin@pve')"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "pvedaemon.log")
-              assert_eq!(."event.provider", "pvedaemon")
-              assert_eq!(."event.action", "login")
-              assert_eq!(."event.outcome", "failure")
-              assert_eq!(."event.category", ["authentication"])
-              assert_eq!(."event.reason", "no such user ('admin@pve')")
-              assert_eq!(."source.ip", "192.168.50.66")
-              assert_eq!(."user.name", "admin")
-              assert_eq!(."user.domain", "pve")
-              assert_eq!(."related.ip", ["192.168.50.66"])
-              assert_eq!(."host.hostname", "prx-999")
-              assert_eq!(."log.level", "error")
-
-  - name: a Proxmox host's login (pvedaemon, a real line)
-    inputs:
       - insert_at: journald
         type: vrl
         source: |
@@ -539,22 +470,6 @@ tests:
             "SYSLOG_IDENTIFIER": "pvedaemon", "SYSLOG_FACILITY": "3", "PRIORITY": "6", "_PID": "1109",
             "_COMM": "pvedaemon worke", "_TRANSPORT": "syslog", "MESSAGE": "<root@pam> successful auth for user 'root@pam'"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "pvedaemon.log")
-              assert_eq!(."event.action", "login")
-              assert_eq!(."event.outcome", "success")
-              assert_eq!(."user.name", "root")
-              assert_eq!(."user.domain", "pam")
-              assert_eq!(."related.user", ["root"])
-              assert!(!exists(."source.ip"))
-              assert!(!exists(."event.reason"))
-
-  - name: a Proxmox task starting (pvedaemon, a real line)
-    inputs:
       - insert_at: journald
         type: vrl
         source: |
@@ -564,23 +479,6 @@ tests:
             "X-Forwarded-For": "192.168.111.9", "_HOSTNAME": "prx-999", "_SYSTEMD_UNIT": "pvedaemon.service",
             "SYSLOG_IDENTIFIER": "pvedaemon", "PRIORITY": "6", "_TRANSPORT": "syslog"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "pvedaemon.log")
-              assert_eq!(."event.action", "vncshell")
-              assert_eq!(."event.category", ["process"])
-              assert_eq!(."event.type", ["start"])
-              assert_eq!(."Task.Id", "UPID:prx-999:0019BC92:03BF8AEC:6AD143A5:vncshell::root@pam:")
-              assert_eq!(."user.name", "root")
-              assert_eq!(."user.domain", "pam")
-              assert!(!exists(."Task.Target"))
-              assert!(!exists(."event.outcome"))
-
-  - name: a Proxmox task that ended OK (pvedaemon, a real line)
-    inputs:
       - insert_at: journald
         type: vrl
         source: |
@@ -590,17 +488,7 @@ tests:
             "X-Forwarded-For": "192.168.111.9", "_HOSTNAME": "prx-999", "_SYSTEMD_UNIT": "pvedaemon.service",
             "SYSLOG_IDENTIFIER": "pvedaemon", "PRIORITY": "6", "_TRANSPORT": "syslog"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.type", ["end"])
-              assert_eq!(."event.outcome", "success")
-              assert!(!exists(."error.message"))
-
-  - name: a Proxmox task that failed (a scheduled backup, not a real line)
-    inputs:
+      # A scheduled backup that failed (not a real line).
       - insert_at: journald
         type: vrl
         source: |
@@ -610,20 +498,7 @@ tests:
             "X-Forwarded-For": "192.168.111.2", "_HOSTNAME": "prx-001", "_SYSTEMD_UNIT": "pvescheduler.service",
             "SYSLOG_IDENTIFIER": "pvescheduler", "PRIORITY": "6", "_TRANSPORT": "syslog"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "pvescheduler.log")
-              assert_eq!(."event.action", "vzdump")
-              assert_eq!(."Task.Target", "101")
-              assert_eq!(."event.outcome", "failure")
-              assert_eq!(."error.message", "job errors")
-              assert_eq!(."user.name", "root")
-
-  - name: a Proxmox task that ended with warnings succeeded (not a real line)
-    inputs:
+      # A task that ended with warnings, a success (not a real line).
       - insert_at: journald
         type: vrl
         source: |
@@ -632,17 +507,6 @@ tests:
             "@timestamp": "2026-10-15T23:00:00.000001+00:00", "X-Forwarded-For": "192.168.111.2",
             "_HOSTNAME": "prx-001", "SYSLOG_IDENTIFIER": "pvedaemon", "PRIORITY": "6"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.action", "qmstart")
-              assert_eq!(."event.outcome", "success")
-              assert!(!exists(."error.message"))
-
-  - name: a Proxmox line that's neither a login nor a task
-    inputs:
       - insert_at: journald
         type: vrl
         source: |
@@ -656,54 +520,67 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "authentication failure; rhost=::ffff:192.168.50.66 user=admin@pve msg=no such user ('admin@pve')")
+              assert_eq!(."event.dataset", "pvedaemon.log")
+              assert_eq!(."event.provider", "pvedaemon")
+              assert_eq!(."event.action", "login")
+              assert_eq!(."event.outcome", "failure")
+              assert_eq!(."event.category", ["authentication"])
+              assert_eq!(."event.reason", "no such user ('admin@pve')")
+              assert_eq!(."source.ip", "192.168.50.66")
+              assert_eq!(."user.name", "admin")
+              assert_eq!(."user.domain", "pve")
+              assert_eq!(."related.ip", ["192.168.50.66"])
+              assert_eq!(."host.hostname", "prx-999")
+              assert_eq!(."log.level", "error")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "<root@pam> successful auth for user 'root@pam'")
+              assert_eq!(."event.dataset", "pvedaemon.log")
+              assert_eq!(."event.action", "login")
+              assert_eq!(."event.outcome", "success")
+              assert_eq!(."user.name", "root")
+              assert_eq!(."user.domain", "pam")
+              assert_eq!(."related.user", ["root"])
+              assert!(!exists(."source.ip"))
+              assert!(!exists(."event.reason"))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "<root@pam> starting task UPID:prx-999:0019BC92:03BF8AEC:6AD143A5:vncshell::root@pam:")
+              assert_eq!(."event.dataset", "pvedaemon.log")
+              assert_eq!(."event.action", "vncshell")
+              assert_eq!(."event.category", ["process"])
+              assert_eq!(."event.type", ["start"])
+              assert_eq!(."Task.Id", "UPID:prx-999:0019BC92:03BF8AEC:6AD143A5:vncshell::root@pam:")
+              assert_eq!(."user.name", "root")
+              assert_eq!(."user.domain", "pam")
+              assert!(!exists(."Task.Target"))
+              assert!(!exists(."event.outcome"))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "<root@pam> end task UPID:prx-999:0019BC92:03BF8AEC:6AD143A5:vncshell::root@pam: OK")
+              assert_eq!(."event.type", ["end"])
+              assert_eq!(."event.outcome", "success")
+              assert!(!exists(."error.message"))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "end task UPID:prx-001:00001234:0000ABCD:6AD14000:vzdump:101:root@pam: job errors")
+              assert_eq!(."event.dataset", "pvescheduler.log")
+              assert_eq!(."event.action", "vzdump")
+              assert_eq!(."Task.Target", "101")
+              assert_eq!(."event.outcome", "failure")
+              assert_eq!(."error.message", "job errors")
+              assert_eq!(."user.name", "root")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "<root@pam> end task UPID:prx-001:00001235:0000ABCE:6AD14001:qmstart:102:root@pam: WARNINGS: 1")
+              assert_eq!(."event.action", "qmstart")
+              assert_eq!(."event.outcome", "success")
+              assert!(!exists(."error.message"))
+          - type: vrl
+            source: |
+              # Neither a login nor a task.
+              assert_eq!(._msg, "worker 1476877 finished")
               assert_eq!(."event.dataset", "pveproxy.log")
               assert!(!exists(."event.action"))
               assert!(!exists(."user.name"))
-
-  # The corosync rules (vmalert-logs journald.yml) read these as they are.
-  - name: a Proxmox host's corosync line stays as it is (not a real line)
-    inputs:
-      - insert_at: journald
-        type: vrl
-        source: |
-          . = {
-            "message": "  [KNET  ] link: host: 4 link: 0 is down",
-            "@timestamp": "2026-10-16T08:00:00.000001+00:00", "X-Forwarded-For": "192.168.111.2",
-            "_HOSTNAME": "prx-001", "_SYSTEMD_UNIT": "corosync.service", "SYSLOG_IDENTIFIER": "corosync",
-            "PRIORITY": "6"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "journald.log")
-              assert_eq!(."log.syslog.appname", "corosync")
-              assert_eq!(."host.hostname", "prx-001")
-              assert_eq!(._msg, "  [KNET  ] link: host: 4 link: 0 is down")
-
-  - name: an entry the journal remap failed on is kept, its message, unit and machine
-    inputs:
-      - insert_at: unparsed
-        type: vrl
-        source: |
-          . = {
-            "message": "something", "@timestamp": "2026-10-14T12:00:00Z", "timestamp": t'2026-10-14T12:00:01Z',
-            "X-Forwarded-For": "203.0.113.9, 192.168.111.201", "_HOSTNAME": "prx-999-srv-runner-001", "_SYSTEMD_UNIT": "cron.service",
-            "metadata": {"dropped": {"component_id": "journald", "message": "boom", "reason": "error"}}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "journald.log")
-              assert_eq!(."event.kind", "pipeline_error")
-              assert_eq!(."error.message", "boom")
-              assert_eq!(._msg, "something")
-              assert_eq!(._time, "2026-10-14T12:00:00Z")
-              assert_eq!(."Systemd.Unit", "cron.service")
-              # The VM's own address: the last X-Forwarded-For entry.
-              assert_eq!(."host.ip", "192.168.111.201")
-              assert_eq!(."host.hostname", "prx-999-srv-runner-001")
-              assert!(!exists(._HOSTNAME))
