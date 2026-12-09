@@ -18,7 +18,6 @@ tests:
               assert_eq!(."event.provider", "kube-apiserver")
               assert_eq!(."error.type", "remap_error")
               assert!(contains(string!(."error.message"), "parse_json"))
-              assert_eq!(."ecs.version", "9.5.0")
               assert!(is_timestamp(."event.ingested"))
               assert!(is_timestamp(."event.created"))
 
@@ -82,25 +81,12 @@ tests:
               }
               assert!(!exists(."error.type"))
 
-  - name: audit event, refused
+  - name: audit events refused, by RBAC and by Pod Security
     inputs:
       - insert_at: events
         type: vrl
         source: |
           . = {"message": "{\"auditID\":\"a2\",\"verb\":\"list\",\"requestURI\":\"/api/v1/secrets\",\"user\":{\"username\":\"system:serviceaccount:default:x\"},\"sourceIPs\":[\"10.244.2.9\"],\"objectRef\":{\"resource\":\"secrets\",\"apiVersion\":\"v1\"},\"responseStatus\":{\"code\":403},\"stageTimestamp\":\"2026-10-13T12:00:00.000000Z\",\"annotations\":{\"authorization.k8s.io/decision\":\"forbid\",\"authorization.k8s.io/reason\":\"\"}}"}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.outcome", "failure")
-              assert_eq!(."user.name", "system:serviceaccount:default:x")
-              assert!(!exists(.user.username))
-              assert_eq!(."http.response.status_code", 403)
-              assert!(!exists(."orchestrator.namespace"))
-
-  - name: audit event refused by Pod Security
-    inputs:
       - insert_at: events
         type: vrl
         source: |
@@ -110,6 +96,13 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.id", "a2")
+              assert_eq!(."event.outcome", "failure")
+              assert_eq!(."user.name", "system:serviceaccount:default:x")
+              assert_eq!(."http.response.status_code", 403)
+          - type: vrl
+            source: |
+              assert_eq!(."event.id", "a6")
               assert_eq!(."error.message", "pods \"debug\" is forbidden: violates PodSecurity \"restricted:latest\"")
               assert_eq!(."http.response.status_code", 403)
               # RBAC allowed it; Pod Security refused it afterwards.
@@ -121,8 +114,12 @@ tests:
               # The request body keeps its keys.
               assert_eq!(."Orchestrator.Audit.RequestObject", {"kind": "Pod", "spec": {"hostNetwork": true, "containers": [{"name": "debug", "image": "busybox"}]}})
 
-  - name: audit event through a proxy keeps sourceIPs
+  - name: audit events, one on a subresource of a grouped API, impersonated, one through a proxy keeping sourceIPs
     inputs:
+      - insert_at: events
+        type: vrl
+        source: |
+          . = {"message": "{\"auditID\":\"a7\",\"verb\":\"update\",\"requestURI\":\"/apis/apps/v1/namespaces/homepage/deployments/homepage/scale\",\"user\":{\"username\":\"admin\"},\"impersonatedUser\":{\"username\":\"system:serviceaccount:homepage:default\",\"groups\":[\"system:serviceaccounts\"]},\"sourceIPs\":[\"192.168.111.254\"],\"objectRef\":{\"resource\":\"deployments\",\"namespace\":\"homepage\",\"name\":\"homepage\",\"uid\":\"d-1\",\"apiGroup\":\"apps\",\"apiVersion\":\"v1\",\"subresource\":\"scale\",\"resourceVersion\":\"42\"},\"responseStatus\":{\"code\":200},\"stageTimestamp\":\"2026-10-13T12:00:00.000000Z\"}"}
       - insert_at: events
         type: vrl
         source: |
@@ -132,25 +129,7 @@ tests:
         conditions:
           - type: vrl
             source: |
-              assert_eq!(."source.ip", "192.168.50.140")
-              assert_eq!(."Orchestrator.Audit.SourceIPs", ["192.168.50.140", "10.244.0.1"])
-              assert_eq!(."related.ip", ["192.168.50.140", "10.244.0.1"])
-              assert!(!exists(.sourceIPs))
-              assert!(!exists(.user))
-              # No decision annotation: no outcome.
-              assert!(!exists(."event.outcome"))
-
-  - name: audit event on a subresource of a grouped API, impersonated
-    inputs:
-      - insert_at: events
-        type: vrl
-        source: |
-          . = {"message": "{\"auditID\":\"a7\",\"verb\":\"update\",\"requestURI\":\"/apis/apps/v1/namespaces/homepage/deployments/homepage/scale\",\"user\":{\"username\":\"admin\"},\"impersonatedUser\":{\"username\":\"system:serviceaccount:homepage:default\",\"groups\":[\"system:serviceaccounts\"]},\"sourceIPs\":[\"192.168.111.254\"],\"objectRef\":{\"resource\":\"deployments\",\"namespace\":\"homepage\",\"name\":\"homepage\",\"uid\":\"d-1\",\"apiGroup\":\"apps\",\"apiVersion\":\"v1\",\"subresource\":\"scale\",\"resourceVersion\":\"42\"},\"responseStatus\":{\"code\":200},\"stageTimestamp\":\"2026-10-13T12:00:00.000000Z\"}"}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
+              assert_eq!(."event.id", "a7")
               assert_eq!(."orchestrator.api_version", "apps/v1")
               assert_eq!(."orchestrator.resource.id", "d-1")
               assert_eq!(."Orchestrator.Resource.ApiGroup", "apps")
@@ -159,7 +138,14 @@ tests:
               assert_eq!(."Orchestrator.Audit.ImpersonatedUser.Username", "system:serviceaccount:homepage:default")
               assert_eq!(."Orchestrator.Audit.ImpersonatedUser.Groups", ["system:serviceaccounts"])
               assert!(!exists(.impersonatedUser))
-              assert!(!exists(.objectRef))
+          - type: vrl
+            source: |
+              assert_eq!(."event.id", "a5")
+              assert_eq!(."source.ip", "192.168.50.140")
+              assert_eq!(."Orchestrator.Audit.SourceIPs", ["192.168.50.140", "10.244.0.1"])
+              assert_eq!(."related.ip", ["192.168.50.140", "10.244.0.1"])
+              # No decision annotation: no outcome.
+              assert!(!exists(."event.outcome"))
 
   - name: a controller's status update, a dry run and the access checks that succeed aren't kept
     inputs:

@@ -45,7 +45,7 @@ tests:
               assert!(!exists(."Orchestrator.Resource.FieldPath"))
 
   - name: Kubernetes event deleted (its TTL) isn't logged again
-    no_outputs_from: [kubectl_changes]
+    no_outputs_from: [final]
     inputs:
       - insert_at: pods
         type: vrl
@@ -56,7 +56,7 @@ tests:
             "kubernetes": {"pod_namespace": "kubectl", "pod_name": "events-1", "container_name": "events", "pod_node_name": "worker-1"}
           }
 
-  - name: Kubernetes event from the scheduler (events.k8s.io's fields)
+  - name: Kubernetes events from the scheduler (events.k8s.io's fields), Flux (its annotations), and the kubelet without source.host (on a pod's volume, a related object)
     inputs:
       - insert_at: pods
         type: vrl
@@ -66,26 +66,6 @@ tests:
             "timestamp": t'2026-10-14T09:00:00.300Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "kubectl", "pod_name": "events-1", "container_name": "events", "pod_node_name": "worker-1"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.provider", "default-scheduler")
-              assert_eq!(."event.action", "Binding")
-              assert_eq!(."event.reason", "Scheduled")
-              assert_eq!(."log.level", "info")
-              assert_eq!(._time, t'2026-10-14T09:00:00.123456Z')
-              assert_eq!(."event.start", "2026-10-14T09:00:00.123456Z")
-              assert!(!exists(."event.end"))
-              assert!(!exists(."Orchestrator.Event.Count"))
-              assert_eq!(."Orchestrator.Event.ReportingInstance", "default-scheduler-cp-1")
-              # Not a kubelet's: no node of its own, and not kubectl's.
-              assert!(!exists(."host.hostname"))
-              assert!(!exists(."host.name"))
-
-  - name: Kubernetes event from Flux, with its annotations
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -94,21 +74,6 @@ tests:
             "timestamp": t'2026-10-14T09:00:00.300Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "kubectl", "pod_name": "events-1", "container_name": "events", "pod_node_name": "worker-1"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.provider", "kustomize-controller")
-              assert_eq!(."orchestrator.resource.type", "kustomization")
-              assert_eq!(."orchestrator.api_version", "kustomize.toolkit.fluxcd.io/v1")
-              assert_eq!(."Orchestrator.Event.Annotations", {"kustomize.toolkit.fluxcd.io/revision": "master@sha1:e24edef"})
-              assert_eq!(."Orchestrator.Event.Name", "apps.17fe2")
-              assert!(!exists(."container.name"))
-              assert!(!exists(."host.hostname"))
-
-  - name: Kubernetes event from the kubelet without source.host, on a pod's volume, a related object
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -122,33 +87,39 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.id", "e-2")
+              assert_eq!(."event.provider", "default-scheduler")
+              assert_eq!(."event.action", "Binding")
+              assert_eq!(."event.reason", "Scheduled")
+              assert_eq!(."log.level", "info")
+              assert_eq!(._time, t'2026-10-14T09:00:00.123456Z')
+              assert_eq!(."event.start", "2026-10-14T09:00:00.123456Z")
+              assert!(!exists(."event.end"))
+              assert!(!exists(."Orchestrator.Event.Count"))
+              assert_eq!(."Orchestrator.Event.ReportingInstance", "default-scheduler-cp-1")
+              # Not a kubelet's: no node of its own, and not kubectl's.
+              assert!(!exists(."host.hostname"))
+              assert!(!exists(."host.name"))
+          - type: vrl
+            source: |
+              assert_eq!(."event.id", "e-3")
+              assert_eq!(."event.provider", "kustomize-controller")
+              assert_eq!(."orchestrator.resource.type", "kustomization")
+              assert_eq!(."orchestrator.api_version", "kustomize.toolkit.fluxcd.io/v1")
+              assert_eq!(."Orchestrator.Event.Annotations", {"kustomize.toolkit.fluxcd.io/revision": "master@sha1:e24edef"})
+              assert_eq!(."Orchestrator.Event.Name", "apps.17fe2")
+              assert!(!exists(."container.name"))
+              assert!(!exists(."host.hostname"))
+          - type: vrl
+            source: |
+              assert_eq!(."event.id", "e-4")
               # The kubelet that reported it.
               assert_eq!(."host.hostname", "worker-2")
               assert_eq!(."Orchestrator.Resource.FieldPath", "spec.volumes{config}")
               assert!(!exists(."container.name"))
               assert_eq!(."Orchestrator.Event.Related", {"kind": "Node", "name": "worker-2"})
 
-  - name: kubectl's own message isn't an event
-    inputs:
-      - insert_at: pods
-        type: vrl
-        source: |
-          . = {
-            "message": "error: watch closed before UntilWithoutRetry timeout",
-            "timestamp": t'2026-10-14T09:30:00.000Z', "stream": "stderr",
-            "kubernetes": {"pod_namespace": "kubectl", "pod_name": "events-1", "container_name": "events", "pod_node_name": "worker-1"}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "kubectl.log")
-              assert_eq!(."event.kind", "event")
-              assert_eq!(."host.hostname", "worker-1")
-              assert!(!exists(."orchestrator.type"))
-
-  - name: kubectl's own klog line has its level
+  - name: kubectl's own lines, a klog line with its level, JSON that isn't an event as a format mismatch
     inputs:
       - insert_at: pods
         type: vrl
@@ -158,18 +129,6 @@ tests:
             "timestamp": t'2026-10-14T09:31:00.000Z', "stream": "stderr",
             "kubernetes": {"pod_namespace": "kubectl", "pod_name": "events-1", "container_name": "events", "pod_node_name": "worker-1"}
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "kubectl.log")
-              assert_eq!(."log.level", "warning")
-              assert_eq!(."log.origin.file.name", "reflector.go")
-              assert_eq!(."log.origin.file.line", 561)
-
-  - name: "format mismatch: JSON from kubectl that isn't an event"
-    inputs:
       - insert_at: pods
         type: vrl
         source: |
@@ -183,6 +142,15 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."log.origin.file.name", "reflector.go")
+              assert_eq!(."log.origin.file.line", 561)
+              assert_eq!(."log.level", "warning")
+              assert_eq!(."event.dataset", "kubectl.log")
+              # Text, not JSON: no format mismatch, and kubectl's node.
+              assert_eq!(."event.kind", "event")
+              assert_eq!(."host.hostname", "worker-1")
+          - type: vrl
+            source: |
+              assert_eq!(."error.type", "format_mismatch")
               assert_eq!(."event.dataset", "kubectl.log")
               assert_eq!(."event.kind", "pipeline_error")
-              assert_eq!(."error.type", "format_mismatch")

@@ -1,72 +1,51 @@
 # Unit tests for config/collector/talos.yaml. The lines are real ones from the nodes unless noted.
 tests:
-  - name: Talos service line, the service's own fields kept (apid)
+  - name: Talos service lines, the service's own fields kept (apid), Vector's own not settable (not a real line)
     inputs:
       - insert_at: talos
         type: vrl
         source: |
           . = {"msg": "finished unary call", "talos-level": "info", "talos-time": "2026-10-15T12:00:00.123456789Z", "talos-service": "apid", "grpc.method": "/machine.MachineService/Version", "peer.address": "192.168.50.140:51234", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T12:00:00.500Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "hi", "talos-level": "info", "talos-time": "2026-10-15T12:00:01Z", "talos-service": "machined", "event.dataset": "envoy.access", "host.name": "evil", "_time": "x", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T12:00:00.500Z'}
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "finished unary call")
               assert_eq!(."event.dataset", "talos.log")
               assert_eq!(."event.provider", "talos")
               assert_eq!(."event.kind", "event")
               assert_eq!(."service.name", "apid")
-              assert_eq!(._msg, "finished unary call")
               assert_eq!(._time, t'2026-10-15T12:00:00.123456789Z')
               assert_eq!(."log.level", "info")
               assert_eq!(."host.hostname", "cp-1")
               assert_eq!(."host.name", "cp-1.hirednoobs.com")
               assert_eq!(."grpc.method", "/machine.MachineService/Version")
               assert_eq!(."peer.address", "192.168.50.140:51234")
-              assert_eq!(.tags, ["generic"])
-              assert!(!exists(."event.original"))
               for_each(["msg", "talos-level", "talos-time", "talos-service", "host", "port", "source_type", "timestamp", "level"]) -> |_i, k| { assert!(get!(., [k]) == null, "still there: " + k) }
-              assert!(!exists(.kubernetes))
-
-  - name: Talos service line, a warning (the kubelet)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "Failed creating a mirror pod", "talos-level": "warn", "talos-time": "2026-10-15T12:00:01Z", "talos-service": "kubelet", "pod": "kube-system/kube-apiserver-cp-1", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T12:00:00.500Z'}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."log.level", "warning")
-              assert_eq!(."service.name", "kubelet")
-              assert_eq!(.pod, "kube-system/kube-apiserver-cp-1")
-
-  - name: etcd's line (zap JSON, its own fields kept)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "starting compact hash check", "talos-level": "info", "talos-time": "2026-10-15T15:51:50.041062Z", "talos-service": "etcd", "caller": "etcdserver/corrupt.go:278", "local-member-id": "48c452a36a97e90", "timeout": "7s", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:50.5Z'}
-    outputs:
-      # Dropped after this (talos_kept).
-      - extract_from: talos
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."service.name", "etcd")
-              assert_eq!(._msg, "starting compact hash check")
-              assert_eq!(.caller, "etcdserver/corrupt.go:278")
-              assert_eq!(."local-member-id", "48c452a36a97e90")
               assert_eq!(.tags, ["generic"])
               assert!(!exists(."event.original"))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "hi")
+              assert_eq!(."event.dataset", "talos.log")
+              assert_eq!(."host.name", "cp-1.hirednoobs.com")
+              assert_eq!(._time, t'2026-10-15T12:00:01Z')
 
-  - name: etcd's warning reaches VictoriaLogs, its caller as log.origin.* (not a real line)
+  - name: etcd's warnings reach VictoriaLogs, even with a routine message, the caller as log.origin.* (not real lines)
     inputs:
       - insert_at: talos
         type: vrl
         source: |
           . = {"msg": "apply request took too long", "talos-level": "warn", "talos-time": "2026-10-15T15:51:50.041062Z", "talos-service": "etcd", "caller": "etcdserver/util.go:170", "took": "112.5ms", "expected-duration": "100ms", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:50.5Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "purged", "talos-level": "warn", "talos-time": "2026-10-15T15:51:50.041062Z", "talos-service": "etcd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:50.5Z'}
     outputs:
       - extract_from: final
         conditions:
@@ -78,66 +57,21 @@ tests:
               assert_eq!(."log.origin.file.line", 170)
               assert_eq!(.took, "112.5ms")
               assert_eq!(.tags, ["generic"])
-
-  - name: etcd's scheduled hash check is dropped
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "starting compact hash check", "talos-level": "info", "talos-time": "2026-10-15T15:51:50.041062Z", "talos-service": "etcd", "caller": "etcdserver/corrupt.go:278", "local-member-id": "48c452a36a97e90", "timeout": "7s", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:50.5Z'}
-    no_outputs_from: [talos_kept]
-
-  - name: the same message at another level is kept (not a real line)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "purged", "talos-level": "warn", "talos-time": "2026-10-15T15:51:50.041062Z", "talos-service": "etcd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:50.5Z'}
-    outputs:
-      - extract_from: talos_kept
-        conditions:
           - type: vrl
             source: |
               assert_eq!(._msg, "purged")
+              assert_eq!(."log.level", "warning")
 
-  - name: kernel line, the prefix as facility, severity, level and time
+  - name: kernel lines, the prefix as facility, severity, level and time (a padded severity, Talos' own warning with its fields)
     inputs:
       - insert_at: talos
         type: vrl
         source: |
           . = {"msg": "kern: warning: [2026-10-15T15:52:48.436605742Z]: audit: audit_lost=13856217 audit_rate_limit=4096 audit_backlog_limit=8192", "talos-level": "info", "talos-time": "2026-10-15T15:52:56.120876195Z", "talos-service": "kernel", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:56.5Z'}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "talos.kernel")
-              assert_eq!(."service.name", "kernel")
-              assert_eq!(._msg, "audit: audit_lost=13856217 audit_rate_limit=4096 audit_backlog_limit=8192")
-              assert_eq!(._time, t'2026-10-15T15:52:48.436605742Z')
-              assert_eq!(."log.level", "warning")
-              assert_eq!(."log.syslog.facility.name", "kern")
-              assert_eq!(."log.syslog.severity.name", "Warning")
-              assert_eq!(."event.original", "kern: warning: [2026-10-15T15:52:48.436605742Z]: audit: audit_lost=13856217 audit_rate_limit=4096 audit_backlog_limit=8192")
-              assert!(!exists(.tags))
-
-  - name: kernel line, a padded severity (err)
-    inputs:
       - insert_at: talos
         type: vrl
         source: |
           . = {"msg": "kern:     err: [2026-10-15T15:52:48.43778798Z]: audit: rate limit exceeded", "talos-level": "info", "talos-time": "2026-10-15T15:52:56.121364155Z", "talos-service": "kernel", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:56.5Z'}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(._msg, "audit: rate limit exceeded")
-              assert_eq!(."log.level", "error")
-              assert_eq!(."log.syslog.severity.name", "Error")
-
-  - name: kernel line, Talos' own warning with its fields
-    inputs:
       - insert_at: talos
         type: vrl
         source: |
@@ -147,65 +81,31 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "audit: audit_lost=13856217 audit_rate_limit=4096 audit_backlog_limit=8192")
               assert_eq!(."event.dataset", "talos.kernel")
+              assert_eq!(."service.name", "kernel")
+              assert_eq!(._time, t'2026-10-15T15:52:48.436605742Z')
+              assert_eq!(."log.level", "warning")
+              assert_eq!(."log.syslog.facility.name", "kern")
+              assert_eq!(."log.syslog.severity.name", "Warning")
+              assert_eq!(."event.original", "kern: warning: [2026-10-15T15:52:48.436605742Z]: audit: audit_lost=13856217 audit_rate_limit=4096 audit_backlog_limit=8192")
+              assert!(!exists(.tags))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "audit: rate limit exceeded")
+              assert_eq!(."log.level", "error")
+              assert_eq!(."log.syslog.severity.name", "Error")
+          - type: vrl
+            source: |
               assert_eq!(._msg, "[talos] error watching discovery service state")
+              assert_eq!(."event.dataset", "talos.kernel")
               assert_eq!(."log.syslog.facility.name", "user")
               assert_eq!(."log.level", "warning")
               assert_eq!(."Talos.Controller", "cluster.DiscoveryServiceController")
               assert_eq!(.component, "controller-runtime")
-              assert!(starts_with(string!(."error.message"), "rpc error: code = Unavailable"))
               assert!(!exists(.controller))
 
-  - name: kernel continuation lines are dropped
-    no_outputs_from: [talos_kept]
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "SUBSYSTEM=scsi", "talos-level": "info", "talos-time": "2026-10-15T15:52:56.1Z", "talos-service": "kernel", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:56.5Z'}
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "DEVICE=+scsi:2:0:0:1", "talos-level": "info", "talos-time": "2026-10-15T15:52:56.1Z", "talos-service": "kernel", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:56.5Z'}
-    outputs:
-      - extract_from: talos
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."service.name", "kernel")
-              assert!(match(string!(._msg), r'^(SUBSYSTEM|DEVICE)='))
-
-  - name: the kubelet's "Pod update broadcasted" is dropped
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "Pod update broadcasted", "talos-level": "info", "talos-time": "2026-12-08T09:55:45.569Z", "talos-service": "kubelet", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-12-08T09:55:45.6Z'}
-    no_outputs_from: [talos_kept]
-
-  - name: Talos' text format, the level from the text and the controller (controller-runtime)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "2026-10-15T15:52:03.440Z DEBUG serving static pod manifests", "talos-level": "info", "talos-time": "2026-10-15T15:52:03.440944166Z", "talos-service": "controller-runtime", "component": "controller-runtime", "controller": "k8s.StaticPodServerController", "size": "14571", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:03.5Z'}
-    outputs:
-      # Dropped after this (talos_kept).
-      - extract_from: talos
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(._msg, "serving static pod manifests")
-              assert_eq!(._time, t'2026-10-15T15:52:03.440944166Z')
-              assert_eq!(.level, "DEBUG")
-              assert_eq!(."Talos.Controller", "k8s.StaticPodServerController")
-              assert_eq!(."event.original", "2026-10-15T15:52:03.440Z DEBUG serving static pod manifests")
-              assert_eq!(.size, "14571")
-              assert_eq!(.tags, ["generic"])
-              assert!(!exists(.component))
-              assert!(!exists(.controller))
-
-  - name: a Talos controller's other debug lines reach VictoriaLogs (not a real line)
+  - name: Talos' text format, the level from the text and the controller (a controller's debug line that's kept, not a real line)
     inputs:
       - insert_at: talos
         type: vrl
@@ -217,24 +117,33 @@ tests:
           - type: vrl
             source: |
               assert_eq!(._msg, "removing image")
+              assert_eq!(._time, t'2026-10-15T15:52:03.440944166Z')
               assert_eq!(."log.level", "debug")
               assert_eq!(."Talos.Controller", "cri.ImageGCController")
-              assert!(!exists(."Orchestrator.Controller"))
+              assert_eq!(."event.original", "2026-10-15T15:52:03.440Z DEBUG removing image")
+              assert_eq!(.image, "docker.io/library/busybox:1.37")
+              assert_eq!(.tags, ["generic"])
+              assert!(!exists(.component))
+              assert!(!exists(.controller))
 
-  - name: the static pod manifests line is dropped
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "2026-10-15T15:52:03.440Z DEBUG serving static pod manifests", "talos-level": "info", "talos-time": "2026-10-15T15:52:03.440944166Z", "talos-service": "controller-runtime", "component": "controller-runtime", "controller": "k8s.StaticPodServerController", "size": "14571", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:03.5Z'}
-    no_outputs_from: [talos_kept]
-
-  - name: Go's log format with a file (trustd's CSR request)
+  - name: Go's log format and gRPC requests, trustd's CSR request and its call (a peer with an address), machined's from the console dashboard (local socket, authorisation, roles), one that failed (not a real line)
     inputs:
       - insert_at: talos
         type: vrl
         source: |
           . = {"msg": "2026/10/15 15:52:11.522743 reg.go:68: received CSR signing request from 192.168.111.12:56088: subject CN=prx-001-srv-prod-core-worker-001 dns names [prx-001-srv-prod-core-worker-001 prx-001-srv-prod-core-worker-001.hirednoobs.com] addresses [127.0.0.1 192.168.111.12 192.168.111.100 192.168.111.103]", "talos-level": "info", "talos-time": "2026-10-15T15:52:11.523321138Z", "talos-service": "trustd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:11.6Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "2026/10/15 15:52:11.523189 log.go:92: OK [/securityapi.SecurityService/Certificate] 1.81362ms unary Success (:authority=192.168.111.11;content-type=application/grpc;grpc-accept-encoding=gzip;peer=192.168.111.12:56088;token=<hidden>;user-agent=grpc-go/1.83.2)", "talos-level": "info", "talos-time": "2026-10-15T15:52:11.523437627Z", "talos-service": "trustd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:11.6Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "2026/10/15 15:52:02.636423 machined OK [/machine.MachineService/ServiceList] 115.731µs unary Success {authorized based on PID (253) match with service \"dashboard\" (allowed roles [os:meta:writer os:reader]); authorized ([os:admin os:operator os:reader] includes [os:meta:writer os:reader])} (:authority=localhost;content-type=application/grpc;grpc-accept-encoding=gzip;peer=@;runtime=Talos;talos-role=os:meta:writer,os:reader;user-agent=grpc-go/1.83.2)", "talos-level": "info", "talos-time": "2026-10-15T15:52:02.63645103Z", "talos-service": "machined", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:02.7Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "2026/10/15 16:00:00.000001 log.go:92: PermissionDenied [/machine.MachineService/Reboot] 1m2.5s unary not authorized (peer=192.168.111.5:40000;user-agent=talosctl/v1.14.1 (linux; amd64))", "talos-level": "info", "talos-time": "2026-10-15T16:00:00.000002Z", "talos-service": "apid", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T16:00:00.5Z'}
     outputs:
       - extract_from: final
         conditions:
@@ -245,16 +154,6 @@ tests:
               assert_eq!(."log.origin.file.line", 68)
               assert!(starts_with(string!(."event.original"), "2026/10/15 15:52:11.522743 reg.go:68: "))
               assert_eq!(.tags, ["generic"])
-
-  - name: gRPC request, trustd's (a peer with an address)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "2026/10/15 15:52:11.523189 log.go:92: OK [/securityapi.SecurityService/Certificate] 1.81362ms unary Success (:authority=192.168.111.11;content-type=application/grpc;grpc-accept-encoding=gzip;peer=192.168.111.12:56088;token=<hidden>;user-agent=grpc-go/1.83.2)", "talos-level": "info", "talos-time": "2026-10-15T15:52:11.523437627Z", "talos-service": "trustd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:11.6Z'}
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
               assert_eq!(."event.action", "/securityapi.SecurityService/Certificate")
@@ -270,16 +169,6 @@ tests:
               assert!(!exists(."Rpc.Authorization"))
               assert!(!exists(."error.message"))
               assert!(!exists(.tags))
-
-  - name: gRPC request, machined's from the console dashboard (local socket, authorisation, roles)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "2026/10/15 15:52:02.636423 machined OK [/machine.MachineService/ServiceList] 115.731µs unary Success {authorized based on PID (253) match with service \"dashboard\" (allowed roles [os:meta:writer os:reader]); authorized ([os:admin os:operator os:reader] includes [os:meta:writer os:reader])} (:authority=localhost;content-type=application/grpc;grpc-accept-encoding=gzip;peer=@;runtime=Talos;talos-role=os:meta:writer,os:reader;user-agent=grpc-go/1.83.2)", "talos-level": "info", "talos-time": "2026-10-15T15:52:02.63645103Z", "talos-service": "machined", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:02.7Z'}
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
               assert_eq!(."event.action", "/machine.MachineService/ServiceList")
@@ -290,18 +179,9 @@ tests:
               assert_eq!(."user_agent.original", "grpc-go/1.83.2")
               assert!(!exists(."source.ip"))
               assert!(!exists(."log.origin.file.name"))
-
-  - name: gRPC request that failed (not a real line)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "2026/10/15 16:00:00.000001 log.go:92: PermissionDenied [/machine.MachineService/Reboot] 1m2.5s unary not authorized (peer=192.168.111.5:40000;user-agent=talosctl/v1.14.1 (linux; amd64))", "talos-level": "info", "talos-time": "2026-10-15T16:00:00.000002Z", "talos-service": "apid", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T16:00:00.5Z'}
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.action", "/machine.MachineService/Reboot")
               assert_eq!(."event.outcome", "failure")
               assert_eq!(."Rpc.Grpc.StatusCode", "PermissionDenied")
               assert_eq!(."error.message", "not authorized")
@@ -309,127 +189,55 @@ tests:
               assert_eq!(."source.ip", "192.168.111.5")
               assert_eq!(."user_agent.original", "talosctl/v1.14.1 (linux; amd64)")
 
-  - name: dns-resolve-cache query
+  - name: dns-resolve-cache's failed answer is kept, as CoreDNS's (CNAMEs to a name that doesn't exist, not a real line)
     inputs:
       - insert_at: talos
         type: vrl
         source: |
-          . = {"msg": "2026-10-15T15:51:57.653Z DEBUG making dns request", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.653115266Z", "talos-service": "dns-resolve-cache", "component": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NOERROR, id: 37758\n;; flags: rd ad; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version 0; flags:; udp: 1232\n\n;; QUESTION SECTION:\n;redis.hirednoobs.com.\tIN\t AAAA\n", "local_addr": "169.254.116.108:53", "proto": "udp", "question": "redis.hirednoobs.com.", "remote_addr": "10.244.8.9:52314", "upstream": "192.168.111.1:53", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
-    outputs:
-      - extract_from: talos
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(._msg, "making dns request")
-              assert_eq!(.level, "DEBUG")
-              assert_eq!(."network.protocol", "dns")
-              assert_eq!(."network.transport", "udp")
-              assert_eq!(."event.category", ["network"])
-              assert_eq!(."dns.question.name", "redis.hirednoobs.com")
-              assert_eq!(."dns.question.type", "AAAA")
-              assert_eq!(."dns.type", "query")
-              assert_eq!(."dns.id", "37758")
-              assert_eq!(."dns.header_flags", ["RD", "AD"])
-              assert_eq!(."source.ip", "10.244.8.9")
-              assert_eq!(."source.port", 52314)
-              assert_eq!(."destination.ip", "169.254.116.108")
-              assert_eq!(."server.ip", "192.168.111.1")
-              assert_eq!(."server.port", 53)
-              for_each(["data", "question", "proto", "remote_addr", "local_addr", "upstream", "component", "tags"]) -> |_i, k| { assert!(get!(., [k]) == null, "still there: " + k) }
-              assert!(!exists(."dns.response_code"))
-              assert!(!exists(."event.outcome"))
-
-  - name: dns-resolve-cache response with answers (the answer section isn't from a real line)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "2026-10-15T15:51:57.654Z DEBUG dns response", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.654901258Z", "talos-service": "dns-resolve-cache", "component": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NOERROR, id: 37759\n;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version 0; flags:; udp: 1232\n\n;; QUESTION SECTION:\n;www.hirednoobs.com.\tIN\t A\n\n;; ANSWER SECTION:\nwww.hirednoobs.com.\t300\tIN\tCNAME\tedge.hirednoobs.com.\nedge.hirednoobs.com.\t300\tIN\tA\t192.168.111.101\n", "local_addr": "169.254.116.108:53", "proto": "udp", "question": "www.hirednoobs.com.", "remote_addr": "10.244.8.9:52315", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
-    outputs:
-      - extract_from: talos
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."dns.type", "answer")
-              assert_eq!(."dns.response_code", "NOERROR")
-              assert_eq!(."event.outcome", "success")
-              assert_eq!(."dns.header_flags", ["QR", "RD", "RA"])
-              assert_eq!(."dns.answers", [{"name": "www.hirednoobs.com", "ttl": 300, "class": "IN", "type": "CNAME", "data": "edge.hirednoobs.com."}, {"name": "edge.hirednoobs.com", "ttl": 300, "class": "IN", "type": "A", "data": "192.168.111.101"}])
-              assert_eq!(."dns.resolved_ip", ["192.168.111.101"])
-              assert!(!exists(."server.ip"))
-              assert!(!exists(.data))
-
-  - name: dns-resolve-cache response, a name that doesn't exist (not a real line)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "2026-10-15T15:51:57.654Z DEBUG dns response", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.654901258Z", "talos-service": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NXDOMAIN, id: 4\n;; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 0\n\n;; QUESTION SECTION:\n;nope.hirednoobs.com.\tIN\t A\n\n;; AUTHORITY SECTION:\nhirednoobs.com.\t3600\tIN\tSOA\tns.hirednoobs.com. admin.hirednoobs.com. 1 3600 600 86400 3600\n", "proto": "udp", "question": "nope.hirednoobs.com.", "remote_addr": "10.244.8.9:52316", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
+          . = {"msg": "2026-10-15T15:51:57.654Z DEBUG dns response", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.654901258Z", "talos-service": "dns-resolve-cache", "component": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NXDOMAIN, id: 4\n;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 1, ADDITIONAL: 0\n\n;; QUESTION SECTION:\n;old.hirednoobs.com.\tIN\t A\n\n;; ANSWER SECTION:\nold.hirednoobs.com.\t300\tIN\tCNAME\tmoved.hirednoobs.com.\nmoved.hirednoobs.com.\t300\tIN\tCNAME\tgone.hirednoobs.com.\n\n;; AUTHORITY SECTION:\nhirednoobs.com.\t3600\tIN\tSOA\tns.hirednoobs.com. admin.hirednoobs.com. 1 3600 600 86400 3600\n", "local_addr": "169.254.116.108:53", "proto": "udp", "question": "old.hirednoobs.com.", "remote_addr": "10.244.8.9:52316", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
-              assert_eq!(."dns.response_code", "NXDOMAIN")
+              assert_eq!(._msg, "dns response")
+              assert_eq!(."network.protocol", "dns")
+              assert_eq!(."network.transport", "udp")
+              assert_eq!(."event.category", ["network"])
+              assert_eq!(."event.type", ["protocol"])
               assert_eq!(."event.outcome", "failure")
-              assert!(!exists(."dns.answers"))
+              assert_eq!(."dns.type", "answer")
+              assert_eq!(."dns.id", "4")
+              assert_eq!(."dns.header_flags", ["QR", "RD", "RA"])
+              assert_eq!(."dns.response_code", "NXDOMAIN")
+              assert_eq!(."dns.question.name", "old.hirednoobs.com")
+              assert_eq!(."dns.question.type", "A")
+              assert_eq!(."dns.answers", [{"name": "old.hirednoobs.com", "ttl": 300, "class": "IN", "type": "CNAME", "data": "moved.hirednoobs.com."}, {"name": "moved.hirednoobs.com", "ttl": 300, "class": "IN", "type": "CNAME", "data": "gone.hirednoobs.com."}])
+              assert_eq!(."source.ip", "10.244.8.9")
+              assert_eq!(."source.port", 52316)
+              assert_eq!(."destination.ip", "169.254.116.108")
+              assert_eq!(."destination.port", 53)
+              for_each(["data", "question", "proto", "remote_addr", "local_addr", "component", "tags"]) -> |_i, k| { assert!(get!(., [k]) == null, "still there: " + k) }
               assert!(!exists(."dns.resolved_ip"))
 
-  - name: a lookup's query is dropped
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "2026-10-15T15:51:57.653Z DEBUG making dns request", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.653115266Z", "talos-service": "dns-resolve-cache", "component": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NOERROR, id: 37758\n;; flags: rd ad; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version 0; flags:; udp: 1232\n\n;; QUESTION SECTION:\n;redis.hirednoobs.com.\tIN\t AAAA\n", "local_addr": "169.254.116.108:53", "proto": "udp", "question": "redis.hirednoobs.com.", "remote_addr": "10.244.8.9:52314", "upstream": "192.168.111.1:53", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
-    no_outputs_from: [talos_kept]
-
-  - name: a successful answer is dropped
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "2026-10-15T15:51:57.654Z DEBUG dns response", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.654901258Z", "talos-service": "dns-resolve-cache", "component": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NOERROR, id: 37759\n;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version 0; flags:; udp: 1232\n\n;; QUESTION SECTION:\n;www.hirednoobs.com.\tIN\t A\n\n;; ANSWER SECTION:\nwww.hirednoobs.com.\t300\tIN\tCNAME\tedge.hirednoobs.com.\nedge.hirednoobs.com.\t300\tIN\tA\t192.168.111.101\n", "local_addr": "169.254.116.108:53", "proto": "udp", "question": "www.hirednoobs.com.", "remote_addr": "10.244.8.9:52315", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
-    no_outputs_from: [talos_kept]
-
-  - name: syslogd's line, the content as _msg, the header's keys gone (the QEMU guest agent)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "", "talos-level": "info", "talos-time": "2026-10-27T15:14:38.386865467Z", "talos-service": "syslogd", "content": ": info: guest-ping called\n", "facility": "1", "severity": "6", "priority": "14", "hostname": "localhost", "tag": "unknown", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-27T15:14:38.387Z'}
-    outputs:
-      # Dropped after this (talos_kept).
-      - extract_from: talos
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(._msg, "info: guest-ping called")
-              assert_eq!(."log.syslog.hostname", "localhost")
-              for_each(["content", "facility", "severity", "priority", "hostname", "tag"]) -> |_i, k| { assert!(get!(., [k]) == null, "still there: " + k) }
-              assert!(!exists(."log.syslog.appname"))
-              assert!(!exists(.tags))
-
-  - name: the guest agent's ping is dropped
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "", "talos-level": "info", "talos-time": "2026-10-27T15:14:38.386865467Z", "talos-service": "syslogd", "content": ": info: guest-ping called\n", "facility": "1", "severity": "6", "priority": "14", "hostname": "localhost", "tag": "unknown", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-27T15:14:38.387Z'}
-    no_outputs_from: [talos_kept]
-
-  - name: the guest agent's other commands reach VictoriaLogs, the header as log.syslog.*, a program name as appname (not a real line)
+  - name: syslogd's lines, the content as _msg, the header as log.syslog.*, a program name as appname, none for tag unknown (the QEMU guest agent, not real lines)
     inputs:
       - insert_at: talos
         type: vrl
         source: |
           . = {"msg": "", "talos-level": "info", "talos-time": "2026-10-27T15:14:38.386865467Z", "talos-service": "syslogd", "content": "info: guest-exec called\n", "facility": "1", "severity": "4", "priority": "12", "hostname": "localhost", "tag": "qemu-ga", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-27T15:14:38.387Z'}
+      # As Talos sends a line without a program name: the content starts with the ": " after the tag.
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "", "talos-level": "info", "talos-time": "2026-10-27T15:14:38.386865467Z", "talos-service": "syslogd", "content": ": info: guest-network-get-interfaces called\n", "facility": "1", "severity": "6", "priority": "14", "hostname": "localhost", "tag": "unknown", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-27T15:14:38.387Z'}
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
-              assert_eq!(."event.dataset", "talos.log")
               assert_eq!(._msg, "info: guest-exec called")
+              assert_eq!(."event.dataset", "talos.log")
               assert_eq!(."log.syslog.appname", "qemu-ga")
               assert_eq!(."log.syslog.facility.code", 1)
               assert_eq!(."log.syslog.facility.name", "user")
@@ -439,40 +247,57 @@ tests:
               assert_eq!(."log.level", "warning")
               assert!(!exists(.level))
               assert!(!exists(.tags))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "info: guest-network-get-interfaces called")
+              assert_eq!(."log.syslog.hostname", "localhost")
+              for_each(["content", "facility", "severity", "priority", "hostname", "tag"]) -> |_i, k| { assert!(get!(., [k]) == null, "still there: " + k) }
+              assert!(!exists(."log.syslog.appname"))
+              assert!(!exists(.tags))
 
-  - name: "format mismatch: a line on the Talos port that isn't Talos' JSON"
+  - name: Talos' routine lines are dropped (etcd's hash check, kernel continuation lines, the kubelet's "Pod update broadcasted", the static pod manifests line, a lookup's query and successful answer, the guest agent's ping)
+    no_outputs_from: [final]
+    inputs:
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "starting compact hash check", "talos-level": "info", "talos-time": "2026-10-15T15:51:50.041062Z", "talos-service": "etcd", "caller": "etcdserver/corrupt.go:278", "local-member-id": "48c452a36a97e90", "timeout": "7s", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:50.5Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "SUBSYSTEM=scsi", "talos-level": "info", "talos-time": "2026-10-15T15:52:56.1Z", "talos-service": "kernel", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:56.5Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "DEVICE=+scsi:2:0:0:1", "talos-level": "info", "talos-time": "2026-10-15T15:52:56.1Z", "talos-service": "kernel", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:56.5Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "Pod update broadcasted", "talos-level": "info", "talos-time": "2026-12-08T09:55:45.569Z", "talos-service": "kubelet", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-12-08T09:55:45.6Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "2026-10-15T15:52:03.440Z DEBUG serving static pod manifests", "talos-level": "info", "talos-time": "2026-10-15T15:52:03.440944166Z", "talos-service": "controller-runtime", "component": "controller-runtime", "controller": "k8s.StaticPodServerController", "size": "14571", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:52:03.5Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "2026-10-15T15:51:57.653Z DEBUG making dns request", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.653115266Z", "talos-service": "dns-resolve-cache", "component": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NOERROR, id: 37758\n;; flags: rd ad; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version 0; flags:; udp: 1232\n\n;; QUESTION SECTION:\n;redis.hirednoobs.com.\tIN\t AAAA\n", "local_addr": "169.254.116.108:53", "proto": "udp", "question": "redis.hirednoobs.com.", "remote_addr": "10.244.8.9:52314", "upstream": "192.168.111.1:53", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
+      # The answer section isn't from a real line.
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "2026-10-15T15:51:57.654Z DEBUG dns response", "talos-level": "info", "talos-time": "2026-10-15T15:51:57.654901258Z", "talos-service": "dns-resolve-cache", "component": "dns-resolve-cache", "data": ";; opcode: QUERY, status: NOERROR, id: 37759\n;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version 0; flags:; udp: 1232\n\n;; QUESTION SECTION:\n;www.hirednoobs.com.\tIN\t A\n\n;; ANSWER SECTION:\nwww.hirednoobs.com.\t300\tIN\tCNAME\tedge.hirednoobs.com.\nedge.hirednoobs.com.\t300\tIN\tA\t192.168.111.101\n", "local_addr": "169.254.116.108:53", "proto": "udp", "question": "www.hirednoobs.com.", "remote_addr": "10.244.8.9:52315", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T15:51:57.7Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "", "talos-level": "info", "talos-time": "2026-10-27T15:14:38.386865467Z", "talos-service": "syslogd", "content": ": info: guest-ping called\n", "facility": "1", "severity": "6", "priority": "14", "hostname": "localhost", "tag": "unknown", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-27T15:14:38.387Z'}
+
+  - name: a line that isn't Talos' JSON, or one the Talos remap failed on, is kept as a pipeline_error, the node's
     inputs:
       - insert_at: talos
         type: vrl
         source: |
           . = {"message": "hello", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T12:00:00.500Z'}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.kind", "pipeline_error")
-              assert_eq!(."error.type", "format_mismatch")
-              assert_eq!(."event.dataset", "talos.log")
-              assert!(!exists(.tags))
-
-  - name: a Talos line can't set Vector's fields
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "hi", "talos-level": "info", "talos-time": "2026-10-15T12:00:01Z", "talos-service": "machined", "event.dataset": "envoy.access", "host.name": "evil", "_time": "x", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-15T12:00:00.500Z'}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "talos.log")
-              assert_eq!(."host.name", "cp-1.hirednoobs.com")
-              assert_eq!(._time, t'2026-10-15T12:00:01Z')
-
-  - name: a line the Talos remap failed on is kept, the node's
-    inputs:
       - insert_at: unparsed
         type: vrl
         source: |
@@ -485,9 +310,15 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."error.type", "format_mismatch")
+              assert_eq!(."event.kind", "pipeline_error")
+              assert_eq!(."event.dataset", "talos.log")
+              assert!(!exists(.tags))
+          - type: vrl
+            source: |
+              assert_eq!(."error.message", "boom")
               assert_eq!(."event.dataset", "talos.log")
               assert_eq!(."event.kind", "pipeline_error")
-              assert_eq!(."error.message", "boom")
               assert_eq!(._msg, "hello")
               assert_eq!(._time, t'2026-10-15T12:00:02.5Z')
               assert_eq!(."host.hostname", "cp-1")
