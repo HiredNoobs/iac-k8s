@@ -1,8 +1,8 @@
-# Unit tests for config/collector/talos-audit.yaml. Each test sends one audit event's records to
+# Unit tests for config/collector/talos-audit.yaml. The tests send each audit event's records to
 # talos as Talos does, one line each. The NETFILTER_CFG event is a real one; the others are made
 # up in the kernel's format.
 tests:
-  - name: a NETFILTER_CFG event (kube-proxy), its records as one
+  - name: a NETFILTER_CFG event, its records as one; auditd's line that isn't an audit record stays generic in talos.log (not a real line)
     inputs:
       - insert_at: talos
         type: vrl
@@ -20,11 +20,16 @@ tests:
         type: vrl
         source: |
           . = {"msg": "type=EOE msg=audit(1793148440.547:19443):", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "auditd started", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.code", "NETFILTER_CFG")
               assert_eq!(."event.dataset", "talos.audit")
               assert_eq!(."event.provider", "talos")
               assert_eq!(."event.kind", "event")
@@ -32,7 +37,6 @@ tests:
               assert_eq!(."host.name", "cp-1.hirednoobs.com")
               assert_eq!(._time, t'2026-10-28T00:47:20.547Z')
               assert_eq!(._msg, "table=kube-proxy:1906 family=10 entries=78 op=nft_register_chain pid=209417 subj=system_u:system_r:pod_t:s0 comm=\"nft\"")
-              assert_eq!(."event.code", "NETFILTER_CFG")
               assert_eq!(."event.action", "loaded-firewall-rule-to")
               assert_eq!(."event.category", ["configuration"])
               assert_eq!(."event.type", ["change"])
@@ -61,8 +65,13 @@ tests:
               for_each(["user.audit.id", "user.terminal", "Audit.Data", "Selinux.Object.Context", "file.path", "tags", "audit_key", "audit_record", "level"]) -> |_i, k| { assert!(get!(., [k]) == null, "there: " + k) }
               assert_eq!(length(split(string!(."event.original"), "\n")), 4)
               assert!(starts_with(string!(."event.original"), "type=NETFILTER_CFG msg=audit(1793148440.547:19443): "))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "auditd started")
+              assert_eq!(."event.dataset", "talos.log")
+              assert_eq!(.tags, ["generic"])
 
-  - name: an SELinux denial in permissive mode (the Longhorn backup share), two AVCs on one object
+  - name: SELinux denials, one in permissive mode (the Longhorn backup share, two AVCs on one object), one that blocked (hex-encoded text, an audit user and rule key)
     inputs:
       - insert_at: talos
         type: vrl
@@ -96,11 +105,24 @@ tests:
         type: vrl
         source: |
           . = {"msg": "type=EOE msg=audit(1793148500.123:20001):", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "type=AVC msg=audit(1793148600.5:20050): avc:  denied  { read } for  pid=77 comm=\"my app\" name=\"secret\" dev=\"vda4\" ino=99 scontext=system_u:system_r:pod_t:s0 tcontext=system_u:object_r:system_state_t:s0 tclass=file permissive=0", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "type=SYSCALL msg=audit(1793148600.5:20050): arch=c000003e syscall=257 success=no exit=-13 a0=ffffff9c a1=1 a2=0 a3=0 items=1 ppid=1 pid=77 auid=1000 uid=1000 gid=1000 euid=1000 suid=1000 fsuid=1000 egid=1000 sgid=1000 fsgid=1000 tty=pts0 ses=3 comm=6D7920617070 exe=616263 subj=system_u:system_r:pod_t:s0 key=\"watch-secrets\"", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "type=EOE msg=audit(1793148600.5:20050):", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.sequence", 20001)
               assert_eq!(."event.dataset", "talos.audit")
               assert!(starts_with(string!(._msg), "avc:  denied  { write } for  pid=4242 comm=\"longhorn\""))
               assert_eq!(."event.code", "AVC")
@@ -126,26 +148,9 @@ tests:
               assert_eq!(."Syscall.Name", "openat")
               assert_eq!(."Audit.Data", {"name": "locks", "dev": "cifs", "ino": "1234"})
               assert_eq!(length(split(string!(."event.original"), "\n")), 8)
-
-  - name: an SELinux denial that blocked, hex-encoded text, an audit user and rule key
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "type=AVC msg=audit(1793148600.5:20050): avc:  denied  { read } for  pid=77 comm=\"my app\" name=\"secret\" dev=\"vda4\" ino=99 scontext=system_u:system_r:pod_t:s0 tcontext=system_u:object_r:system_state_t:s0 tclass=file permissive=0", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "type=SYSCALL msg=audit(1793148600.5:20050): arch=c000003e syscall=257 success=no exit=-13 a0=ffffff9c a1=1 a2=0 a3=0 items=1 ppid=1 pid=77 auid=1000 uid=1000 gid=1000 euid=1000 suid=1000 fsuid=1000 egid=1000 sgid=1000 fsgid=1000 tty=pts0 ses=3 comm=6D7920617070 exe=616263 subj=system_u:system_r:pod_t:s0 key=\"watch-secrets\"", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "type=EOE msg=audit(1793148600.5:20050):", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.sequence", 20050)
               assert_eq!(."event.type", ["denied"])
               assert_eq!(."event.outcome", "failure")
               assert_eq!(."Selinux.Permissive", false)
@@ -159,7 +164,7 @@ tests:
               assert_eq!(."Audit.Data", {"name": "secret", "dev": "vda4", "ino": "99", "ses": "3", "key": "watch-secrets"})
               assert_eq!(."related.user", ["1000"])
 
-  - name: a BPF event (a program loaded)
+  - name: a BPF event (a program loaded), and one without EOE (promiscuous mode, from the kernel) sent when it expires
     inputs:
       - insert_at: talos
         type: vrl
@@ -177,6 +182,10 @@ tests:
         type: vrl
         source: |
           . = {"msg": "type=EOE msg=audit(1793148700.25:20100):", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
+      - insert_at: talos
+        type: vrl
+        source: |
+          . = {"msg": "type=ANOM_PROMISCUOUS msg=audit(1793148800.75:20200): dev=veth1a2b3c4d prom=256 old_prom=0 auid=4294967295 uid=0 gid=0 ses=4294967295", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
     outputs:
       - extract_from: final
         conditions:
@@ -189,16 +198,6 @@ tests:
               assert_eq!(."Syscall.Name", "bpf")
               assert_eq!(."process.title", "falco")
               assert!(!exists(."Audit.Data"))
-
-  - name: an event without EOE (promiscuous mode, from the kernel) is sent when it expires
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "type=ANOM_PROMISCUOUS msg=audit(1793148800.75:20200): dev=veth1a2b3c4d prom=256 old_prom=0 auid=4294967295 uid=0 gid=0 ses=4294967295", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
               assert_eq!(."event.code", "ANOM_PROMISCUOUS")
@@ -211,21 +210,6 @@ tests:
               assert_eq!(."Audit.Data", {"old_prom": "0"})
               assert!(!exists(."event.outcome"))
               assert!(!exists(."user.audit.id"))
-
-  - name: auditd's line that isn't an audit record stays generic in talos.log (not a real line)
-    inputs:
-      - insert_at: talos
-        type: vrl
-        source: |
-          . = {"msg": "auditd started", "talos-level": "info", "talos-time": "2026-10-28T00:47:20.553509570Z", "talos-service": "auditd", "host": "10.244.3.1", "port": 40312, "source_type": "socket", "timestamp": t'2026-10-28T00:47:21Z'}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "talos.log")
-              assert_eq!(._msg, "auditd started")
-              assert_eq!(.tags, ["generic"])
 
   - name: an event the audit remap failed on is kept, its records as they came
     inputs:
