@@ -43,8 +43,8 @@ transforms:
         if unknown.user != "" { ."user.name" = unknown.user }
       }
       # An access decision for a site behind Authelia: the site's URL and method. The line's own
-      # method and path are the proxy's check request to Authelia (its method, an authz
-      # endpoint), so they go when they're that; anything else stays.
+      # method and path are the proxy's check request to Authelia (its method, an authz endpoint
+      # followed by the page's path), so they go when they're that; anything else stays.
       access, err = parse_regex(msg, r'^Access to (?P<url>\S+) \(method (?P<method>[A-Z]+)\) is not authorized to user (?P<user>.+?), responding with status code (?P<code>\d+)')
       if err == null {
         # A request to a site refused (401: not logged in, 403: not allowed), not a login.
@@ -59,7 +59,7 @@ transforms:
         ."http.response.status_code" = to_int(access.code) ?? null
         if access.user != "<anonymous>" { ."user.name" = access.user }
         if .method == access.method { del(.method) }
-        if match(string(.path) ?? "", r'^/api/(authz/[a-z-]+|verify)/?$') { del(.path) }
+        if match(string(.path) ?? "", r'^/api/(authz/[a-z-]+|verify)(/|$)') { del(.path) }
       } else {
         if is_string(.method) { ."http.request.method" = del(.method) }
         if is_string(.path) { ."url.path" = del(.path) }
