@@ -164,7 +164,7 @@ spec:
                   optional: true
             # vmagent's Prometheus import, the pod's name is added as the pod label.
             - name: METRICS_URL
-              value: https://vmagent.monitoring.svc:8429/api/v1/import/prometheus
+              value: https://vmagent.monitoring.svc.cluster.local:8429/api/v1/import/prometheus
             - name: METRICS_CA
               value: /etc/pihole-metrics/ca.crt
           resources:

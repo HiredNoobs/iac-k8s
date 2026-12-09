@@ -16,7 +16,7 @@
 #                      event.action, the code as Rpc.Grpc.StatusCode (custom), the authorisation
 #                      reason as Rpc.Authorization (custom), the caller from the metadata
 #   dns-resolve-cache  each query and response as dns.* (as Elastic's CoreDNS integration); only
-#                      failed answers are kept (talos_kept)
+#                      failed answers are kept, bar gRPC's service config lookups (talos_kept)
 #   syslogd            what processes on the node send to /dev/log (the QEMU guest agent): its
 #                      content as _msg, the syslog header as log.syslog.*
 #   auditd             the kernel's audit records, one event each in talos.audit
@@ -224,9 +224,10 @@ transforms:
   # pod manifests the kubelet fetches every 20 s, image cleanup, discovery, NTP samples), etcd's
   # scheduled compaction, hash checks and snapshots (its health is in its metrics), the QEMU
   # guest agent's pings from Proxmox (its other commands stay), the DNS cache's queries and
-  # successful answers, one of each per lookup through it (failed answers stay), the kubelet's
-  # "Pod update broadcasted", and the kernel's continuation lines (a device's SUBSYSTEM= and
-  # DEVICE=, details of the kernel line before them, which stays).
+  # successful answers, one of each per lookup through it (failed answers stay, bar gRPC's
+  # lookups of a service config, a _grpc_config TXT record nobody publishes), the kubelet's "Pod
+  # update broadcasted", and the kernel's continuation lines (a device's SUBSYSTEM= and DEVICE=,
+  # details of the kernel line before them, which stays).
   talos_kept:
     type: filter
     inputs: [talos_route._unmatched]
@@ -261,4 +262,6 @@ transforms:
         (service == "kubelet" && level == "info" && msg == "Pod update broadcasted") ||
         (service == "kernel" && match(string(msg) ?? "", r'^(?:SUBSYSTEM|DEVICE)=')) ||
         (service == "dns-resolve-cache" && level == "debug" && (msg == "making dns request" ||
-          (msg == "dns response" && get!(., ["event.outcome"]) == "success"))))
+          (msg == "dns response" && (get!(., ["event.outcome"]) == "success" ||
+            (get!(., ["dns.response_code"]) == "NXDOMAIN" && get!(., ["dns.question.type"]) == "TXT" &&
+              starts_with(string(get!(., ["dns.question.name"])) ?? "", "_grpc_config.")))))))
