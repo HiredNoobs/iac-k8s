@@ -89,13 +89,13 @@ tests:
               assert_eq!(."url.path", "/")
               assert_eq!(."error.message", "read tcp 10.244.7.77:9091->10.244.10.27:34274: i/o timeout")
 
-  - name: Authelia access decision (the sample line, from a visitor)
+  - name: Authelia access decision on a page, from a visitor
     inputs:
       - insert_at: pods
         type: vrl
         source: |
           . = {
-            "message": "{\"level\":\"info\",\"method\":\"GET\",\"msg\":\"Access to https://victoriametrics.hirednoobs.com/ (method GET) is not authorized to user <anonymous>, responding with status code 302 with location redirect to https://auth.hirednoobs.com/?rd=https%3A%2F%2Fvictoriametrics.hirednoobs.com%2F&rm=GET\",\"path\":\"/api/authz/ext-authz\",\"remote_ip\":\"192.168.50.140\"}",
+            "message": "{\"level\":\"info\",\"method\":\"GET\",\"msg\":\"Access to https://homepage.hirednoobs.com/api/services/proxy (method GET) is not authorized to user <anonymous>, responding with status code 302 with location redirect to https://auth.hirednoobs.com/?rd=https%3A%2F%2Fhomepage.hirednoobs.com%2Fapi%2Fservices%2Fproxy&rm=GET\",\"path\":\"/api/authz/ext-authz/api/services/proxy\",\"remote_ip\":\"192.168.50.140\"}",
             "timestamp": t'2026-10-13T12:00:00.100Z', "stream": "stdout",
             "kubernetes": {"pod_namespace": "authelia", "pod_name": "authelia-0", "container_name": "authelia"}
           }
@@ -109,9 +109,9 @@ tests:
               assert_eq!(."event.category", ["web"])
               assert_eq!(."event.type", ["access", "denied"])
               assert_eq!(."event.outcome", "failure")
-              assert_eq!(."url.full", "https://victoriametrics.hirednoobs.com/")
-              assert_eq!(."url.domain", "victoriametrics.hirednoobs.com")
-              assert_eq!(."url.path", "/")
+              assert_eq!(."url.full", "https://homepage.hirednoobs.com/api/services/proxy")
+              assert_eq!(."url.domain", "homepage.hirednoobs.com")
+              assert_eq!(."url.path", "/api/services/proxy")
               assert_eq!(."http.response.status_code", 302)
               assert_eq!(."http.request.method", "GET")
               assert!(!exists(."user.name"))
