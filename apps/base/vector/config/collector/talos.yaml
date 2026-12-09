@@ -161,7 +161,7 @@ transforms:
           ."network.protocol" = "dns"
           ."dns.question.name" = replace(string!(del(.question)), r'\.$', "")
           if is_string(.proto) { ."network.transport" = del(.proto) }
-          for_each({"remote_addr": "source", "local_addr": "destination", "upstream": "server"}) -> |key, ecs| {
+          for_each({"remote_addr": "source", "local_addr": "destination"}) -> |key, ecs| {
             address, err = parse_regex(string(get!(., [key])) ?? "", r'^\[?(?P<ip>[0-9A-Fa-f.:]+?)\]?:(?P<port>\d+)$')
             if err == null {
               . = set!(., [ecs + ".ip"], address.ip)
