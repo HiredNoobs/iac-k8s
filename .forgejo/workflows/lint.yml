@@ -74,11 +74,11 @@ jobs:
             fetch -q --depth 1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
 
-      # The Vector step takes minutes (each test file in its own run): it's skipped when the push
-      # changes nothing in apps/base/vector/ or this workflow. Compared with the commit the push
-      # replaced, or master for a new branch (which also counts master's changes since the
-      # branch). Whenever that can't be fetched or compared (a force-push's old commit gone, ...),
-      # Vector runs.
+      # The Vector step takes minutes (each test file in its own run): it runs only the sides
+      # (collector, aggregator) whose config or tests the push changes, both for config/common/
+      # or this workflow. Compared with the commit the push replaced, or master for a new branch
+      # (which also counts master's changes since the branch). Whenever that can't be fetched or
+      # compared (a force-push's old commit gone, ...), both run.
       - name: Changes
         id: changes
         env:
@@ -90,15 +90,18 @@ jobs:
             "" | *[!0]*) base=${BEFORE:-master} ;;
             *) base=master ;;
           esac
-          vector=true
+          sides="aggregator collector"
           if git -c http.extraHeader="Authorization: Basic $auth" \
                fetch -q --depth 1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "$base" &&
              changed=$(git diff --name-only FETCH_HEAD "$GITHUB_SHA"); then
-            printf '%s\n' "$changed" | grep -qE '^(apps/base/vector/|\.forgejo/workflows/lint\.yml$)' ||
-              vector=false
+            sides=$(printf '%s\n' "$changed" | sed -nE \
+              -e 's#^(\.forgejo/workflows/lint\.yml|apps/base/vector/config/common/.*)$#aggregator collector#p' \
+              -e 's#^apps/base/vector/(config|tests)/(aggregator|collector)/.*#\2#p' \
+              -e 's#^apps/base/vector/tests/(geo|threat)/.*#aggregator#p' |
+              tr ' ' '\n' | sort -u | tr '\n' ' ')
           fi
-          echo "Vector tests: $vector (compared with $base)"
-          echo "vector=$vector" >> "$GITHUB_OUTPUT"
+          echo "Vector tests: ${sides:-none} (compared with $base)"
+          echo "sides=$sides" >> "$GITHUB_OUTPUT"
 
       - name: Install tools
         run: |
@@ -159,11 +162,12 @@ jobs:
             /tmp/envoy-gateway-crds.yaml /tmp/gateway-api-crds.yaml /tmp/longhorn.yaml /tmp/cilium-cnp-crd.yaml \
             /tmp/cilium-ccnp-crd.yaml infrastructure/operators/rabbitmq-topology-operator/messaging-topology-operator-with-certmanager.yaml
 
-      # Both Vectors' configs load (the common files and their side's), and their transforms do
-      # what tests/<side>/ expects. Only when they changed (Changes).
+      # Each changed side's config loads (the common files and its own), and its transforms do
+      # what tests/<side>/ expects (Changes).
       - name: Vector
-        if: steps.changes.outputs.vector != 'false'
+        if: steps.changes.outputs.sides != ''
         env:
+          SIDES: ${{ steps.changes.outputs.sides }}
           NODE_NAME: cp-1
           NODE_DOMAIN: hirednoobs.com
           VECTOR_SELF_NODE_NAME: cp-1
@@ -178,14 +182,14 @@ jobs:
           # databases there, tests/geo/README.md).
           cd apps/base/vector/tests
           failed=0
-          for side in collector aggregator; do
+          for side in $SIDES; do
             vector validate --no-environment ../config/common/*.yaml ../config/"$side"/*.yaml || failed=1
           done
 
           # A run per test file (vector test keeps every test's memory until it exits, up to
           # ~700 MB), four at a time (the runner's cores, within the jobs' 3G), the largest
           # (slowest) first. Each file's output is printed whole when its run ends.
-          ls -S collector/*.yaml aggregator/*.yaml | xargs -n 1 -P 4 sh -c '
+          ls -S $(for side in $SIDES; do echo "$side"/*.yaml; done) | xargs -n 1 -P 4 sh -c '
             out=$(vector test ../config/common/*.yaml ../config/"${1%%/*}"/*.yaml "$1" 2>&1)
             status=$?
             printf "::group::%s\n%s\n::endgroup::\n" "$1" "$out"

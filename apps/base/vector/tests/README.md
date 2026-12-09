@@ -15,4 +15,7 @@ The remaps read `NODE_NAME` and `NODE_DOMAIN`. The aggregator's data paths are r
 working directory: here, `geo/` holds MaxMind's test databases ([geo/README.md](geo/README.md))
 and `threat/` a few made-up indicators.
 
-A test has one event: with several, Vector passes it if any one of them meets the conditions.
+Each test case is a run of its own, so related lines share one: an input each, and a condition
+each that starts with an assertion only its own line meets (its `_msg`, `event.id`, ...). Vector
+passes a condition if any one event meets it, and checks each condition on its own.
+`no_outputs_from` fails if any of the test's events reaches the component.
