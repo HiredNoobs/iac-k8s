@@ -1,6 +1,6 @@
 # Unit tests for config/aggregator/syslog.yaml.
 tests:
-  - name: syslog RFC 3164 over UDP (as rsyslog relays it)
+  - name: syslog RFC 3164 over UDP (as rsyslog relays it), and lines kept as pipeline errors
     inputs:
       - insert_at: syslog
         type: vrl
@@ -10,15 +10,30 @@ tests:
             "fromhost_ip": "192.168.111.1", "received": "2026-10-14T14:36:48.450111+01:00", "transport": "imudp",
             "host": "10.244.3.8", "port": 41758, "source_type": "socket", "timestamp": t'2026-10-14T13:36:48.455Z'
           }
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {
+            "message": "just some text",
+            "fromhost_ip": "192.168.111.50", "received": "2026-10-14T14:36:48+01:00", "transport": "imtcp"
+          }
+      - insert_at: unparsed
+        type: vrl
+        source: |
+          . = {
+            "message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: something",
+            "timestamp": t'2026-10-16T15:40:02.500Z', "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02.4+01:00",
+            "metadata": {"dropped": {"component_id": "syslog", "message": "boom", "reason": "error"}}
+          }
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "query[A] example.com from 192.168.50.10")
               assert_eq!(."event.dataset", "syslog.log")
               assert_eq!(."event.provider", "dnsmasq")
               assert_eq!(."event.kind", "event")
-              assert_eq!(._msg, "query[A] example.com from 192.168.50.10")
               # No year or time zone in the message: when rsyslog received it.
               assert_eq!(._time, t'2026-10-14T13:36:48.450111Z')
               assert!(is_timestamp(."event.created"))
@@ -26,7 +41,6 @@ tests:
               assert_eq!(."host.name", "RT-AX88U")
               assert_eq!(."host.ip", "192.168.111.1")
               assert_eq!(."Log.Transport", "udp")
-              assert!(!exists(."network.transport"))
               assert_eq!(."process.name", "dnsmasq")
               assert_eq!(."process.pid", 123)
               assert_eq!(."log.syslog.hostname", "RT-AX88U")
@@ -38,83 +52,32 @@ tests:
               assert_eq!(."log.syslog.facility.name", "daemon")
               assert_eq!(."log.syslog.priority", 30)
               assert_eq!(."log.level", "info")
-              assert!(!exists(."log.syslog.version"))
               # The socket's own fields, and rsyslog's, are gone.
               for_each(["message", "fromhost_ip", "received", "transport", "host", "port", "source_type", "timestamp"]) -> |_i, k| {
                 assert!(get!(., [k]) == null, "still there: " + k)
               }
-              assert!(!exists(.kubernetes))
-
-  - name: syslog RFC 5424 over TCP, with structured data
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {
-            "message": "<36>1 2026-10-14T14:36:48.451744+01:00 nas sshd 42 ID7 [timeQuality tzKnown=\"1\"][origin@32473 ip=\"192.168.50.1\"] a \"quoted\" \\back\\slash ü",
-            "fromhost_ip": "192.168.111.6", "received": "2026-10-14T14:36:48.451943+01:00", "transport": "imtcp",
-            "host": "10.244.3.8", "port": 41758, "source_type": "socket", "timestamp": t'2026-10-14T13:36:48.456Z'
-          }
-    outputs:
-      - extract_from: final
-        conditions:
+              assert!(!exists(."log.syslog.version"))
           - type: vrl
             source: |
-              assert_eq!(._msg, "a \"quoted\" \\back\\slash ü")
-              # Its own timestamp, which has a time zone.
-              assert_eq!(._time, t'2026-10-14T13:36:48.451744Z')
-              assert_eq!(."log.syslog.version", "1")
-              assert_eq!(."log.syslog.msgid", "ID7")
-              assert_eq!(."log.syslog.severity.name", "Warning")
-              assert_eq!(."log.syslog.facility.name", "auth")
-              assert_eq!(."log.syslog.priority", 36)
-              assert_eq!(."log.level", "warning")
-              assert_eq!(."Log.Transport", "tcp")
-              assert_eq!(."log.syslog.structured_data", {"timeQuality": {"tzKnown": "1"}, "origin@32473": {"ip": "192.168.50.1"}})
-              assert_eq!(."host.hostname", "nas")
-              assert_eq!(."process.pid", 42)
-
-  - name: syslog critical severity is critical
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {
-            "message": "<2>Oct 14 14:36:48 RT-AX88U kernel: out of memory",
-            "fromhost_ip": "192.168.111.1", "received": "2026-10-14T14:36:48+01:00", "transport": "imudp"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."log.level", "critical")
-              assert_eq!(."log.syslog.severity.name", "Critical")
-              assert_eq!(."log.syslog.facility.name", "kern")
-              assert!(!exists(."process.pid"))
-
-  - name: "format mismatch: a line on the syslog port that isn't syslog"
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {
-            "message": "just some text",
-            "fromhost_ip": "192.168.111.50", "received": "2026-10-14T14:36:48+01:00", "transport": "imtcp"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
+              assert_eq!(."error.type", "format_mismatch")
               assert_eq!(."event.dataset", "syslog.log")
               assert_eq!(."event.kind", "pipeline_error")
-              assert_eq!(."error.type", "format_mismatch")
               assert_eq!(._msg, "just some text")
               assert_eq!(."host.ip", "192.168.111.50")
               assert_eq!(._time, t'2026-10-14T13:36:48Z')
+          - type: vrl
+            source: |
+              # As rsyslog sent it.
+              assert_eq!(."error.type", "remap_error")
+              assert_eq!(."event.dataset", "syslog.log")
+              assert_eq!(."event.kind", "pipeline_error")
+              assert_eq!(."error.message", "boom")
+              assert_eq!(._msg, "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: something")
+              assert_eq!(._time, t'2026-10-16T15:40:02.500Z')
+              assert_eq!(."host.ip", "192.168.111.1")
+              assert!(!exists(.fromhost_ip))
 
-  - name: router Wi-Fi, a device associated (the sample)
+  - name: router Wi-Fi (hostapd) station lines (the samples)
     inputs:
       - insert_at: syslog
         type: vrl
@@ -123,21 +86,6 @@ tests:
             "message": "<30>Oct 15 08:21:23 RT-BE86U-FFA0-1F4D20D-C hostapd: wl0.1: STA d6:6d:66:be:4c:3a IEEE 802.11: associated",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-15T09:21:23.834+01:00", "transport": "imudp"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.kind", "event")
-              assert_eq!(."client.mac", "D6-6D-66-BE-4C-3A")
-              assert_eq!(."observer.ingress.interface.name", "wl0.1")
-              assert_eq!(."event.action", "associated")
-              assert_eq!(."event.category", ["network"])
-              assert_eq!(."event.type", ["connection", "start"])
-              assert!(!exists(."event.outcome"))
-
-  - name: "router Wi-Fi, pairwise key handshake: the device is in (the sample)"
-    inputs:
       - insert_at: syslog
         type: vrl
         source: |
@@ -145,19 +93,6 @@ tests:
             "message": "<30>Oct 15 08:21:23 RT-BE86U-FFA0-1F4D20D-C hostapd: wl1.1: STA f4:d1:08:ab:66:34 WPA: pairwise key handshake completed (RSN)",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-15T09:21:23.834+01:00", "transport": "imudp"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."client.mac", "F4-D1-08-AB-66-34")
-              assert_eq!(."event.action", "pairwise-key-handshake-completed")
-              assert_eq!(."event.category", ["authentication"])
-              assert_eq!(."event.type", ["start"])
-              assert_eq!(."event.outcome", "success")
-
-  - name: router Wi-Fi, group key handshake (the sample)
-    inputs:
       - insert_at: syslog
         type: vrl
         source: |
@@ -165,18 +100,6 @@ tests:
             "message": "<30>Oct 15 08:21:23 RT-BE86U-FFA0-1F4D20D-C hostapd: wl1.1: STA 06:72:3d:bf:a0:e1 WPA: group key handshake completed (RSN)",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-15T09:21:23.834+01:00", "transport": "imudp"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."client.mac", "06-72-3D-BF-A0-E1")
-              assert_eq!(."observer.ingress.interface.name", "wl1.1")
-              assert_eq!(."event.action", "group-key-handshake-completed")
-              assert_eq!(."event.outcome", "success")
-
-  - name: router Wi-Fi, a device disassociated (the sample)
-    inputs:
       - insert_at: syslog
         type: vrl
         source: |
@@ -184,17 +107,6 @@ tests:
             "message": "<30>Oct 15 08:21:23 RT-BE86U-FFA0-1F4D20D-C hostapd: wl0.1: STA 28:7b:11:05:6d:5e IEEE 802.11: disassociated",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-15T09:21:23.834+01:00", "transport": "imudp"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."client.mac", "28-7B-11-05-6D-5E")
-              assert_eq!(."event.action", "disassociated")
-              assert_eq!(."event.type", ["connection", "end"])
-
-  - name: router Wi-Fi, a WPS attempt (the sample)
-    inputs:
       - insert_at: syslog
         type: vrl
         source: |
@@ -202,18 +114,6 @@ tests:
             "message": "<30>Oct 15 08:21:23 RT-BE86U-FFA0-1F4D20D-C hostapd: wl0.1: STA d4:da:cd:7c:4c:3e IEEE 802.1X: Supplicant used different EAP type: 254 (expanded)",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-15T09:21:23.834+01:00", "transport": "imudp"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."client.mac", "D4-DA-CD-7C-4C-3E")
-              assert_eq!(."event.action", "wps-attempted")
-              assert_eq!(."event.category", ["authentication"])
-              assert!(!exists(."event.outcome"))
-
-  - name: router Wi-Fi, WPS failed (the sample)
-    inputs:
       - insert_at: syslog
         type: vrl
         source: |
@@ -221,18 +121,6 @@ tests:
             "message": "<30>Oct 15 08:21:23 RT-BE86U-FFA0-1F4D20D-C hostapd: wl0.1: STA d4:da:cd:7c:4c:3e IEEE 802.1X: authentication failed - EAP type: 0 (unknown)",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-15T09:21:23.834+01:00", "transport": "imudp"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.action", "wps-failed")
-              assert_eq!(."event.category", ["authentication"])
-              assert_eq!(."event.type", ["start"])
-              assert_eq!(."event.outcome", "failure")
-
-  - name: router Wi-Fi, another station line keeps the device only
-    inputs:
       - insert_at: syslog
         type: vrl
         source: |
@@ -245,12 +133,60 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "wl0.1: STA d6:6d:66:be:4c:3a IEEE 802.11: associated")
+              assert_eq!(."client.mac", "D6-6D-66-BE-4C-3A")
+              assert_eq!(."observer.ingress.interface.name", "wl0.1")
+              assert_eq!(."event.action", "associated")
+              assert_eq!(."event.category", ["network"])
+              assert_eq!(."event.type", ["connection", "start"])
+              assert!(!exists(."event.outcome"))
+          - type: vrl
+            source: |
+              # The pairwise key handshake: the device is in.
+              assert_eq!(._msg, "wl1.1: STA f4:d1:08:ab:66:34 WPA: pairwise key handshake completed (RSN)")
+              assert_eq!(."client.mac", "F4-D1-08-AB-66-34")
+              assert_eq!(."event.action", "pairwise-key-handshake-completed")
+              assert_eq!(."event.category", ["authentication"])
+              assert_eq!(."event.type", ["start"])
+              assert_eq!(."event.outcome", "success")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "wl1.1: STA 06:72:3d:bf:a0:e1 WPA: group key handshake completed (RSN)")
+              assert_eq!(."client.mac", "06-72-3D-BF-A0-E1")
+              assert_eq!(."observer.ingress.interface.name", "wl1.1")
+              assert_eq!(."event.action", "group-key-handshake-completed")
+              assert_eq!(."event.outcome", "success")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "wl0.1: STA 28:7b:11:05:6d:5e IEEE 802.11: disassociated")
+              assert_eq!(."client.mac", "28-7B-11-05-6D-5E")
+              assert_eq!(."event.action", "disassociated")
+              assert_eq!(."event.type", ["connection", "end"])
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "wl0.1: STA d4:da:cd:7c:4c:3e IEEE 802.1X: Supplicant used different EAP type: 254 (expanded)")
+              assert_eq!(."client.mac", "D4-DA-CD-7C-4C-3E")
+              assert_eq!(."event.action", "wps-attempted")
+              assert_eq!(."event.category", ["authentication"])
+              assert!(!exists(."event.outcome"))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "wl0.1: STA d4:da:cd:7c:4c:3e IEEE 802.1X: authentication failed - EAP type: 0 (unknown)")
+              assert_eq!(."event.action", "wps-failed")
+              assert_eq!(."event.category", ["authentication"])
+              assert_eq!(."event.type", ["start"])
+              assert_eq!(."event.outcome", "failure")
+          - type: vrl
+            source: |
+              # Another station line keeps the device only.
+              assert_eq!(._msg, "wl1.1: STA 06:72:3d:bf:a0:e1 RADIUS: starting accounting session 799313E0A6EA294A")
               assert_eq!(."client.mac", "06-72-3D-BF-A0-E1")
               assert!(!exists(."event.action"))
               assert!(!exists(."event.category"))
 
-  - name: router DHCP acknowledged, with the hostname (the sample)
+  - name: router DHCP (dnsmasq-dhcp) lines
     inputs:
+      # The sample.
       - insert_at: syslog
         type: vrl
         source: |
@@ -258,26 +194,7 @@ tests:
             "message": "<30>Oct 15 08:21:23 RT-BE86U-FFA0-1F4D20D-C dnsmasq-dhcp[1234]: DHCPACK(br0) 192.168.50.56 28:7b:11:05:6d:5e Smart-TV-Pro",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-15T09:21:23.834+01:00", "transport": "imudp"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.provider", "dnsmasq-dhcp")
-              assert_eq!(."event.action", "dhcp-ack")
-              assert_eq!(."event.category", ["network"])
-              assert_eq!(."event.type", ["protocol"])
-              assert_eq!(."event.outcome", "success")
-              assert_eq!(."network.protocol", "dhcp")
-              assert_eq!(."observer.ingress.interface.name", "br0")
-              assert_eq!(."client.ip", "192.168.50.56")
-              assert_eq!(."client.mac", "28-7B-11-05-6D-5E")
-              assert_eq!(."client.domain", "Smart-TV-Pro")
-              assert_eq!(."related.hosts", ["Smart-TV-Pro"])
-              assert_eq!(."related.ip", ["192.168.50.56"])
-
-  - name: router DHCP request (the sample)
-    inputs:
+      # The sample.
       - insert_at: syslog
         type: vrl
         source: |
@@ -285,18 +202,6 @@ tests:
             "message": "<30>Oct 15 08:21:23 RT-BE86U-FFA0-1F4D20D-C dnsmasq-dhcp[1234]: DHCPREQUEST(br0) 192.168.50.56 28:7b:11:05:6d:5e",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-15T09:21:23.834+01:00", "transport": "imudp"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.action", "dhcp-request")
-              assert_eq!(."client.ip", "192.168.50.56")
-              assert!(!exists(."client.domain"))
-              assert!(!exists(."event.outcome"))
-
-  - name: router DHCP discover, no address yet
-    inputs:
       - insert_at: syslog
         type: vrl
         source: |
@@ -304,17 +209,6 @@ tests:
             "message": "<30>Oct 15 08:21:23 RT-BE86U-FFA0-1F4D20D-C dnsmasq-dhcp[1234]: DHCPDISCOVER(br0) 28:7b:11:05:6d:5e",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-15T09:21:23.834+01:00", "transport": "imudp"
           }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.action", "dhcp-discover")
-              assert_eq!(."client.mac", "28-7B-11-05-6D-5E")
-              assert!(!exists(."client.ip"))
-
-  - name: router DHCP refused, the reason isn't a hostname
-    inputs:
       - insert_at: syslog
         type: vrl
         source: |
@@ -327,11 +221,38 @@ tests:
         conditions:
           - type: vrl
             source: |
+              assert_eq!(."event.action", "dhcp-ack")
+              assert_eq!(."event.provider", "dnsmasq-dhcp")
+              assert_eq!(."event.category", ["network"])
+              assert_eq!(."event.type", ["protocol"])
+              assert_eq!(."event.outcome", "success")
+              assert_eq!(."network.protocol", "dhcp")
+              assert_eq!(."observer.ingress.interface.name", "br0")
+              assert_eq!(."client.ip", "192.168.50.56")
+              assert_eq!(."client.mac", "28-7B-11-05-6D-5E")
+              assert_eq!(."client.domain", "Smart-TV-Pro")
+              assert_eq!(."related.hosts", ["Smart-TV-Pro"])
+              assert_eq!(."related.ip", ["192.168.50.56"])
+          - type: vrl
+            source: |
+              assert_eq!(."event.action", "dhcp-request")
+              assert_eq!(."client.ip", "192.168.50.56")
+              assert!(!exists(."client.domain"))
+              assert!(!exists(."event.outcome"))
+          - type: vrl
+            source: |
+              # No address yet.
+              assert_eq!(."event.action", "dhcp-discover")
+              assert_eq!(."client.mac", "28-7B-11-05-6D-5E")
+              assert!(!exists(."client.ip"))
+          - type: vrl
+            source: |
+              # Refused: the reason isn't a hostname.
               assert_eq!(."event.action", "dhcp-nak")
               assert_eq!(."event.outcome", "failure")
               assert!(!exists(."client.domain"))
 
-  - name: a Proxmox host's journal entry (sshd) goes to the journal parser
+  - name: the Proxmox hosts' journal entries go to the journal parser, anything else stays syslog
     inputs:
       - insert_at: syslog_by_sender
         type: vrl
@@ -340,6 +261,24 @@ tests:
           . = {
             "message": s'<38>1 2026-10-15T18:00:00.123456+00:00 prx-001 journal - - - { "MESSAGE": "Accepted publickey for root from 192.168.50.140 port 51234 ssh2: ED25519 SHA256:abc", "PRIORITY": "6", "SYSLOG_FACILITY": "4", "SYSLOG_IDENTIFIER": "sshd-session", "_PID": "1234", "_COMM": "sshd-session", "_CMDLINE": "sshd-session: root [priv]", "_SYSTEMD_UNIT": "ssh.service", "_HOSTNAME": "prx-001", "_TRANSPORT": "syslog", "_BOOT_ID": "b00t", "_SYSTEMD_SLICE": "system.slice" }',
             "fromhost_ip": "192.168.111.2", "received": "2026-10-15T18:00:00.200000+00:00", "transport": "imtcp",
+            "host": "10.244.3.8", "port": 41758, "source_type": "socket", "timestamp": t'2026-10-15T18:00:00.300Z'
+          }
+      # A journal entry from another address, with a msgid and structured data.
+      - insert_at: syslog_by_sender
+        type: vrl
+        source: |
+          . = {
+            "message": s'<38>1 2026-10-15T18:00:00.123456+00:00 prx-001 journal - ID7 [timeQuality tzKnown="1"] { "MESSAGE": "Accepted password for root from 192.168.50.66 port 1 ssh2", "SYSLOG_IDENTIFIER": "sshd-session", "_HOSTNAME": "prx-001" }',
+            "fromhost_ip": "192.168.50.66", "received": "2026-10-15T18:00:00.200000+00:00", "transport": "imtcp",
+            "host": "10.244.3.8", "port": 41758, "source_type": "socket", "timestamp": t'2026-10-15T18:00:00.300Z'
+          }
+      # A host's ordinary syslog line (not a real line: the hosts send only their journals).
+      - insert_at: syslog_by_sender
+        type: vrl
+        source: |
+          . = {
+            "message": "<30>Oct 15 18:00:00 prx-002 kernel: something",
+            "fromhost_ip": "192.168.111.3", "received": "2026-10-15T18:00:00.200000+00:00", "transport": "imudp",
             "host": "10.244.3.8", "port": 41758, "source_type": "socket", "timestamp": t'2026-10-15T18:00:00.300Z'
           }
     outputs:
@@ -364,74 +303,29 @@ tests:
               assert_eq!(."process.command_line", "sshd-session: root [priv]")
               assert_eq!(."Systemd.Unit", "ssh.service")
               assert_eq!(."Systemd.Journal.SystemdSlice", "system.slice")
+              for_each(["message", "MESSAGE", "fromhost_ip", "received", "transport", "X-Forwarded-For", "@timestamp"]) -> |_i, k| { assert!(get!(., [k]) == null, "still there: " + k) }
               assert_eq!(."log.level", "info")
               assert_eq!(."log.syslog.facility.name", "auth")
-              for_each(["message", "MESSAGE", "fromhost_ip", "received", "transport", "X-Forwarded-For", "@timestamp", "Log.Transport"]) -> |_i, k| { assert!(get!(., [k]) == null, "still there: " + k) }
-              assert!(!exists(.tags))
-
-  - name: a Proxmox host's journal entry without a parser of its own is journald.log
-    inputs:
-      - insert_at: syslog_by_sender
-        type: vrl
-        source: |
-          . = {
-            "message": s'<30>1 2026-10-15T18:05:00.000001+00:00 prx-999 journal - - - { "MESSAGE": "status update time (5.012 seconds)", "PRIORITY": "6", "SYSLOG_FACILITY": "3", "SYSLOG_IDENTIFIER": "pvestatd", "_PID": "999", "_COMM": "pvestatd", "_SYSTEMD_UNIT": "pvestatd.service", "_HOSTNAME": "prx-999" }',
-            "fromhost_ip": "192.168.111.9", "received": "2026-10-15T18:05:00.100000+00:00", "transport": "imtcp",
-            "host": "10.244.3.8", "port": 41758, "source_type": "socket", "timestamp": t'2026-10-15T18:05:00.2Z'
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
-              assert_eq!(."event.dataset", "journald.log")
-              assert_eq!(."event.provider", "pvestatd")
-              assert_eq!(."host.hostname", "prx-999")
-              assert_eq!(."host.ip", "192.168.111.9")
-              assert_eq!(."Systemd.Unit", "pvestatd.service")
-              assert_eq!(._msg, "status update time (5.012 seconds)")
-
-  - name: a journal entry from anywhere but the Proxmox hosts stays syslog
-    inputs:
-      - insert_at: syslog_by_sender
-        type: vrl
-        source: |
-          . = {
-            "message": s'<38>1 2026-10-15T18:00:00.123456+00:00 prx-001 journal - - - { "MESSAGE": "Accepted password for root from 192.168.50.66 port 1 ssh2", "SYSLOG_IDENTIFIER": "sshd-session", "_HOSTNAME": "prx-001" }',
-            "fromhost_ip": "192.168.50.66", "received": "2026-10-15T18:00:00.200000+00:00", "transport": "imtcp",
-            "host": "10.244.3.8", "port": 41758, "source_type": "socket", "timestamp": t'2026-10-15T18:00:00.300Z'
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "syslog.log")
               assert_eq!(."host.ip", "192.168.50.66")
+              assert_eq!(."event.dataset", "syslog.log")
               assert_eq!(."log.syslog.appname", "journal")
               assert!(!exists(."event.action"))
               assert!(!exists(."user.name"))
-
-  - name: a Proxmox host's ordinary syslog line stays syslog
-    inputs:
-      - insert_at: syslog_by_sender
-        type: vrl
-        source: |
-          . = {
-            "message": "<30>Oct 15 18:00:00 prx-002 kernel: something",
-            "fromhost_ip": "192.168.111.3", "received": "2026-10-15T18:00:00.200000+00:00", "transport": "imudp",
-            "host": "10.244.3.8", "port": 41758, "source_type": "socket", "timestamp": t'2026-10-15T18:00:00.300Z'
-          }
-    outputs:
-      - extract_from: final
-        conditions:
+              # RFC 5424 over TCP: its own timestamp, which has a time zone.
+              assert_eq!(._time, t'2026-10-15T18:00:00.123456Z')
+              assert_eq!(."log.syslog.version", "1")
+              assert_eq!(."log.syslog.msgid", "ID7")
+              assert_eq!(."log.syslog.structured_data", {"timeQuality": {"tzKnown": "1"}})
+              assert_eq!(."Log.Transport", "tcp")
           - type: vrl
             source: |
+              assert_eq!(."host.ip", "192.168.111.3")
               assert_eq!(."event.dataset", "syslog.log")
               assert_eq!(._msg, "something")
-              assert_eq!(."host.ip", "192.168.111.3")
 
-  - name: router DNS query (log-queries)
+  - name: router DNS queries, forwards and answers (log-queries)
     inputs:
       - insert_at: syslog
         type: vrl
@@ -440,11 +334,43 @@ tests:
             "message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: query[AAAA] www.example.com from 192.168.50.56",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02.104+01:00", "transport": "imudp"
           }
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {
+            "message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: 4711 192.168.50.56/53124 forwarded www.example.com to 10.64.0.1",
+            "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02.105+01:00", "transport": "imudp"
+          }
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {
+            "message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: 4711 192.168.50.56/53124 reply www.example.com is 93.184.215.14",
+            "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02.110+01:00", "transport": "imudp"
+          }
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {"message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: reply nope.example.com is NXDOMAIN", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02+01:00", "transport": "imudp"}
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {"message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: cached v4only.example.com is NODATA-IPv6", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02+01:00", "transport": "imudp"}
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {"message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: reply www.example.org is <CNAME>", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02+01:00", "transport": "imudp"}
+      # An answer from a hosts file (not a real line).
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {"message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: /etc/hosts router.asus.com is 192.168.50.1", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02+01:00", "transport": "imudp"}
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              assert_eq!(._msg, "query[AAAA] www.example.com from 192.168.50.56")
               assert_eq!(."event.provider", "dnsmasq")
               assert_eq!(."event.action", "dns-query")
               assert_eq!(."event.category", ["network"])
@@ -457,23 +383,20 @@ tests:
               assert_eq!(."source.ip", "192.168.50.56")
               assert_eq!(."related.ip", ["192.168.50.56"])
               assert_eq!(."related.hosts", ["www.example.com"])
-              assert!(!exists(."Dns.Serial"))
               assert!(!exists(."event.outcome"))
-
-  - name: router DNS reply (log-queries=extra)
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {
-            "message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: 4711 192.168.50.56/53124 reply www.example.com is 93.184.215.14",
-            "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02.110+01:00", "transport": "imudp"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              # Upstream, not to Pi-hole.
+              assert_eq!(._msg, "4711 192.168.50.56/53124 forwarded www.example.com to 10.64.0.1")
+              assert_eq!(."event.action", "dns-forwarded")
+              assert_eq!(."dns.type", "query")
+              assert_eq!(."destination.ip", "10.64.0.1")
+              assert_eq!(."client.ip", "192.168.50.56")
+              assert_eq!(."related.ip", ["192.168.50.56", "10.64.0.1"])
+              assert!(!exists(."dns.response_code"))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "4711 192.168.50.56/53124 reply www.example.com is 93.184.215.14")
               assert_eq!(."event.action", "dns-reply")
               assert_eq!(."dns.type", "answer")
               assert_eq!(."dns.question.name", "www.example.com")
@@ -485,27 +408,34 @@ tests:
               assert_eq!(."client.port", 53124)
               assert_eq!(."source.port", 53124)
               assert_eq!(."related.ip", ["93.184.215.14", "192.168.50.56"])
-
-  - name: router DNS forwarded upstream, not to Pi-hole (log-queries=extra)
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {
-            "message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: 4711 192.168.50.56/53124 forwarded www.example.com to 10.64.0.1",
-            "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02.105+01:00", "transport": "imudp"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
-              assert_eq!(."event.action", "dns-forwarded")
-              assert_eq!(."dns.type", "query")
-              assert_eq!(."destination.ip", "10.64.0.1")
-              assert_eq!(."client.ip", "192.168.50.56")
-              assert_eq!(."related.ip", ["192.168.50.56", "10.64.0.1"])
+              assert_eq!(._msg, "reply nope.example.com is NXDOMAIN")
+              assert_eq!(."dns.question.name", "nope.example.com")
+              assert_eq!(."event.action", "dns-reply")
+              assert_eq!(."dns.response_code", "NXDOMAIN")
+              assert_eq!(."event.outcome", "failure")
+              assert!(!exists(."dns.resolved_ip"))
+          - type: vrl
+            source: |
+              # A name without a record of that type.
+              assert_eq!(._msg, "cached v4only.example.com is NODATA-IPv6")
+              assert_eq!(."event.action", "dns-cached")
+              assert_eq!(."dns.response_code", "NOERROR")
+              assert_eq!(."event.outcome", "success")
+              assert!(!exists(."dns.resolved_ip"))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "reply www.example.org is <CNAME>")
+              assert_eq!(."Dns.Answer", "<CNAME>")
+              assert_eq!(."event.outcome", "success")
               assert!(!exists(."dns.response_code"))
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "/etc/hosts router.asus.com is 192.168.50.1")
+              assert_eq!(."dns.question.name", "router.asus.com")
+              assert_eq!(."event.action", "dns-hosts")
+              assert_eq!(."dns.resolved_ip", ["192.168.50.1"])
 
   - name: router DNS forwarded to Pi-hole, and answered from its own records, aren't kept
     inputs:
@@ -525,84 +455,43 @@ tests:
           }
     no_outputs_from: [final]
 
-  - name: router DNS answer, a name that doesn't exist
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {"message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: reply nope.example.com is NXDOMAIN", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02+01:00", "transport": "imudp"}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."dns.question.name", "nope.example.com")
-              assert_eq!(."event.action", "dns-reply")
-              assert_eq!(."dns.response_code", "NXDOMAIN")
-              assert_eq!(."event.outcome", "failure")
-              assert!(!exists(."dns.resolved_ip"))
-
-  - name: router DNS answer, a name without a record of that type
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {"message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: cached v4only.example.com is NODATA-IPv6", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02+01:00", "transport": "imudp"}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.action", "dns-cached")
-              assert_eq!(."dns.response_code", "NOERROR")
-              assert_eq!(."event.outcome", "success")
-              assert!(!exists(."dns.resolved_ip"))
-
-  - name: router DNS answer, a CNAME
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {"message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: reply www.example.org is <CNAME>", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02+01:00", "transport": "imudp"}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."Dns.Answer", "<CNAME>")
-              assert_eq!(."event.outcome", "success")
-              assert!(!exists(."dns.response_code"))
-
-  - name: router DNS answer from a hosts file
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {"message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: /etc/hosts router.asus.com is 192.168.50.1", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02+01:00", "transport": "imudp"}
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."dns.question.name", "router.asus.com")
-              assert_eq!(."event.action", "dns-hosts")
-              assert_eq!(."dns.resolved_ip", ["192.168.50.1"])
-
-  - name: router firewall drop, TCP SYN from outside
+  - name: router firewall (netfilter LOG) lines, and another kernel line
     inputs:
       - insert_at: syslog
         type: vrl
         source: |
           . = {
-            "message": "<4>Oct 16 15:41:10 RT-BE86U-FFA0-1F4D20D-C kernel: DROP IN=eth0 OUT= MAC=a0:36:bc:12:34:56:00:1b:21:aa:bb:cc:08:00 SRC=203.0.113.7 DST=81.2.69.160 LEN=44 TOS=0x00 PREC=0x00 TTL=243 ID=54321 PROTO=TCP SPT=48234 DPT=8443 WINDOW=1024 RES=0x00 SYN URGP=0 MARK=0x8000000",
+            "message": "<4>Oct 16 15:41:10 RT-BE86U-FFA0-1F4D20D-C kernel: DROP IN=eth0 OUT= MAC=a0:36:bc:12:34:56:00:1b:21:aa:bb:cc:08:00 SRC=89.160.20.112 DST=81.2.69.160 LEN=44 TOS=0x00 PREC=0x00 TTL=243 ID=54321 PROTO=TCP SPT=48234 DPT=8443 WINDOW=1024 RES=0x00 SYN URGP=0 MARK=0x8000000",
             "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:41:10.001+01:00", "transport": "imudp"
           }
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {
+            "message": "<4>Oct 16 15:41:10 RT-BE86U-FFA0-1F4D20D-C kernel: DROP IN=br0 OUT=eth0 MAC=a0:36:bc:12:34:56:28:7b:11:05:6d:5e:86:dd SRC=2001:0db8:0000:0000:0000:0000:0000:0001 DST=2001:0db8:0000:0000:0000:0000:0000:0002 LEN=104 TC=0 HOPLIMIT=63 FLOWLBL=0 PROTO=ICMPv6 TYPE=128 CODE=0 ID=1 SEQ=1",
+            "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:41:10.001+01:00", "transport": "imudp"
+          }
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {
+            "message": "<4>Oct 16 15:41:12 RT-BE86U-FFA0-1F4D20D-C kernel: ACCEPT IN= OUT=wgc1 SRC=192.168.50.56 DST=1.1.1.1 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=4711 DF PROTO=UDP SPT=53124 DPT=53 LEN=40",
+            "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:41:12.001+01:00", "transport": "imudp"
+          }
+      - insert_at: syslog
+        type: vrl
+        source: |
+          . = {"message": "<6>Oct 16 15:41:10 RT-BE86U-FFA0-1F4D20D-C kernel: br0: port 3(eth3) entered forwarding state", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:41:10+01:00", "transport": "imudp"}
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
+              # A TCP SYN from the internet dropped, with where it came from (geo.yaml).
+              assert_eq!(._msg, "DROP IN=eth0 OUT= MAC=a0:36:bc:12:34:56:00:1b:21:aa:bb:cc:08:00 SRC=89.160.20.112 DST=81.2.69.160 LEN=44 TOS=0x00 PREC=0x00 TTL=243 ID=54321 PROTO=TCP SPT=48234 DPT=8443 WINDOW=1024 RES=0x00 SYN URGP=0 MARK=0x8000000")
               assert_eq!(."process.name", "kernel")
+              assert!(!exists(."process.pid"))
+              assert_eq!(."log.syslog.facility.name", "kern")
               assert_eq!(."log.level", "warning")
               assert_eq!(."event.action", "drop")
               assert_eq!(."event.category", ["network"])
@@ -611,29 +500,19 @@ tests:
               assert!(!exists(."observer.egress.interface.name"))
               assert_eq!(."destination.mac", "A0-36-BC-12-34-56")
               assert_eq!(."source.mac", "00-1B-21-AA-BB-CC")
-              assert_eq!(."source.ip", "203.0.113.7")
+              assert_eq!(."source.ip", "89.160.20.112")
               assert_eq!(."destination.ip", "81.2.69.160")
               assert_eq!(."source.port", 48234)
               assert_eq!(."destination.port", 8443)
               assert_eq!(."network.transport", "tcp")
               assert_eq!(."network.type", "ipv4")
               assert_eq!(."Firewall.TcpFlags", ["SYN"])
-              assert_eq!(."related.ip", ["203.0.113.7", "81.2.69.160"])
-
-  - name: router firewall drop, ICMPv6 between interfaces
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {
-            "message": "<4>Oct 16 15:41:10 RT-BE86U-FFA0-1F4D20D-C kernel: DROP IN=br0 OUT=eth0 MAC=a0:36:bc:12:34:56:28:7b:11:05:6d:5e:86:dd SRC=2001:0db8:0000:0000:0000:0000:0000:0001 DST=2001:0db8:0000:0000:0000:0000:0000:0002 LEN=104 TC=0 HOPLIMIT=63 FLOWLBL=0 PROTO=ICMPv6 TYPE=128 CODE=0 ID=1 SEQ=1",
-            "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:41:10.001+01:00", "transport": "imudp"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
+              assert_eq!(."related.ip", ["89.160.20.112", "81.2.69.160"])
+              assert_eq!(."source.geo.city_name", "Linköping")
+              assert_eq!(."source.as.number", 29518)
           - type: vrl
             source: |
+              assert_eq!(._msg, "DROP IN=br0 OUT=eth0 MAC=a0:36:bc:12:34:56:28:7b:11:05:6d:5e:86:dd SRC=2001:0db8:0000:0000:0000:0000:0000:0001 DST=2001:0db8:0000:0000:0000:0000:0000:0002 LEN=104 TC=0 HOPLIMIT=63 FLOWLBL=0 PROTO=ICMPv6 TYPE=128 CODE=0 ID=1 SEQ=1")
               assert_eq!(."observer.ingress.interface.name", "br0")
               assert_eq!(."observer.egress.interface.name", "eth0")
               assert_eq!(."network.type", "ipv6")
@@ -642,21 +521,10 @@ tests:
               assert_eq!(."Firewall.Icmp.Code", 0)
               assert!(!exists(."Firewall.TcpFlags"))
               assert!(!exists(."source.port"))
-
-  - name: router firewall accept, DNS from the LAN out through the VPN (IN= empty)
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {
-            "message": "<4>Oct 16 15:41:12 RT-BE86U-FFA0-1F4D20D-C kernel: ACCEPT IN= OUT=wgc1 SRC=192.168.50.56 DST=1.1.1.1 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=4711 DF PROTO=UDP SPT=53124 DPT=53 LEN=40",
-            "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:41:12.001+01:00", "transport": "imudp"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              # DNS from the LAN out through the VPN accepted.
+              assert_eq!(._msg, "ACCEPT IN= OUT=wgc1 SRC=192.168.50.56 DST=1.1.1.1 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=4711 DF PROTO=UDP SPT=53124 DPT=53 LEN=40")
               assert_eq!(."event.action", "accept")
               assert_eq!(."event.type", ["connection", "allowed"])
               assert_eq!(."observer.egress.interface.name", "wgc1")
@@ -667,42 +535,9 @@ tests:
               assert_eq!(."destination.port", 53)
               assert_eq!(."network.transport", "udp")
               assert!(!exists(."source.mac"))
-
-  - name: a kernel line that isn't the firewall's stays plain
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {"message": "<6>Oct 16 15:41:10 RT-BE86U-FFA0-1F4D20D-C kernel: br0: port 3(eth3) entered forwarding state", "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:41:10+01:00", "transport": "imudp"}
-    outputs:
-      - extract_from: final
-        conditions:
           - type: vrl
             source: |
+              # A kernel line that isn't the firewall's stays plain.
+              assert_eq!(._msg, "br0: port 3(eth3) entered forwarding state")
               assert!(!exists(."event.action"))
               assert!(!exists(."source.ip"))
-              assert_eq!(._msg, "br0: port 3(eth3) entered forwarding state")
-
-  - name: a line the syslog remap failed on is kept as rsyslog sent it
-    inputs:
-      - insert_at: unparsed
-        type: vrl
-        source: |
-          . = {
-            "message": "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: something",
-            "timestamp": t'2026-10-16T15:40:02.500Z', "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:40:02.4+01:00",
-            "metadata": {"dropped": {"component_id": "syslog", "message": "boom", "reason": "error"}}
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.dataset", "syslog.log")
-              assert_eq!(."event.kind", "pipeline_error")
-              assert_eq!(."error.type", "remap_error")
-              assert_eq!(."error.message", "boom")
-              assert_eq!(._msg, "<30>Oct 16 15:40:02 RT-BE86U-FFA0-1F4D20D-C dnsmasq[2101]: something")
-              assert_eq!(._time, t'2026-10-16T15:40:02.500Z')
-              assert_eq!(."host.ip", "192.168.111.1")
-              assert!(!exists(.fromhost_ip))

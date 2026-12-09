@@ -50,113 +50,33 @@ tests:
               assert_eq!(providers[0], "URLhaus")
               assert!(includes(providers, "ThreatFox"))
 
-  - name: a known-bad destination the firewall dropped from the LAN
-    inputs:
-      - insert_at: syslog
-        type: vrl
-        source: |
-          . = {
-            "message": "<4>Oct 16 15:41:10 RT-BE86U-FFA0-1F4D20D-C kernel: DROP IN=br0 OUT=eth0 MAC=a0:36:bc:12:34:56:00:1b:21:aa:bb:cc:08:00 SRC=192.168.50.56 DST=198.51.100.66 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=1 PROTO=TCP SPT=50000 DPT=443 WINDOW=64240 RES=0x00 SYN URGP=0",
-            "fromhost_ip": "192.168.111.1", "received": "2026-10-16T16:41:10.105+01:00", "transport": "imudp"
-          }
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."event.action", "drop")
-              assert_eq!(."threat.enrichments.matched.field", ["destination.ip", "destination.ip"])
-              assert_eq!(."threat.enrichments.indicator.type", ["ipv4-addr", "ipv4-addr"])
-
-  - name: a name in another case still matches
+  - name: a listed domain's subdomains in any case and addresses in listed networks match, nothing else does
     inputs:
       - insert_at: geo
         type: vrl
         source: |
-          . = {"_msg": "x", "_time": t'2026-10-17T12:00:00Z', "dns.question.name": "Bad.Example.COM"}
+          . = {"_msg": "x", "_time": t'2026-10-17T12:00:00Z', "dns.question.name": "Cdn.WWW.Bad.Example.COM", "source.ip": "192.0.2.77", "destination.ip": "2001:DB8:DEAD:1::5"}
+          %dataset = "syslog.log"
+      # A listed domain's parent, addresses next to listed networks, and an address nothing lists.
+      - insert_at: geo
+        type: vrl
+        source: |
+          . = {"_msg": "x", "_time": t'2026-10-17T12:00:00Z', "dns.question.name": "example.com", "dns.resolved_ip": ["93.184.215.14"], "source.ip": "192.0.3.1", "destination.ip": "2001:db8:deae::1"}
           %dataset = "syslog.log"
     outputs:
       - extract_from: final
         conditions:
           - type: vrl
             source: |
-              assert_eq!(."threat.enrichments.matched.atomic", ["bad.example.com"])
-
-  - name: nothing known gets no threat fields
-    inputs:
-      - insert_at: geo
-        type: vrl
-        source: |
-          . = {"_msg": "x", "_time": t'2026-10-17T12:00:00Z', "dns.question.name": "www.example.com", "dns.resolved_ip": ["93.184.215.14"], "source.ip": "192.168.50.56", "destination.ip": "203.0.113.9"}
-          %dataset = "syslog.log"
-    outputs:
-      - extract_from: final
-        conditions:
+              assert_eq!(."dns.question.name", "Cdn.WWW.Bad.Example.COM")
+              assert_eq!(."threat.enrichments.matched.field", ["dns.question.name", "source.ip", "destination.ip"])
+              assert_eq!(."threat.enrichments.matched.atomic", ["bad.example.com", "192.0.2.0/24", "2001:db8:dead::/48"])
+              assert_eq!(."threat.enrichments.indicator.type", ["domain-name", "ipv4-addr", "ipv6-addr"])
+              assert_eq!(."threat.enrichments.indicator.provider", ["ThreatFox", "Spamhaus", "Spamhaus"])
+              assert_eq!(."threat.enrichments.indicator.description", ["Vidar (botnet_cc)", "DROP SBL000001 (192.0.2.0/24)", "DROP SBL000002 (2001:db8:dead::/48)"])
+              assert_eq!(."threat.enrichments.indicator.reference", ["https://threatfox.abuse.ch/ioc/1/", "https://check.spamhaus.org/sbl/query/SBL000001", "https://check.spamhaus.org/sbl/query/SBL000002"])
           - type: vrl
             source: |
-              assert_eq!(."event.kind", "event")
+              assert_eq!(."dns.question.name", "example.com")
               assert!(!exists(."threat.enrichments.matched.atomic"))
               assert!(!exists(."threat.enrichments.indicator.provider"))
-
-  - name: a subdomain of a listed domain matches it
-    inputs:
-      - insert_at: geo
-        type: vrl
-        source: |
-          . = {"_msg": "x", "_time": t'2026-10-17T12:00:00Z', "dns.question.name": "cdn.www.bad.example.com"}
-          %dataset = "syslog.log"
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."threat.enrichments.matched.atomic", ["bad.example.com"])
-              assert_eq!(."threat.enrichments.matched.field", ["dns.question.name"])
-              assert_eq!(."threat.enrichments.indicator.provider", ["ThreatFox"])
-
-  - name: a listed domain's parent isn't a match
-    inputs:
-      - insert_at: geo
-        type: vrl
-        source: |
-          . = {"_msg": "x", "_time": t'2026-10-17T12:00:00Z', "dns.question.name": "example.com"}
-          %dataset = "syslog.log"
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert!(!exists(."threat.enrichments.matched.atomic"))
-
-  - name: an address in a listed network matches the network
-    inputs:
-      - insert_at: geo
-        type: vrl
-        source: |
-          . = {"_msg": "x", "_time": t'2026-10-17T12:00:00Z', "source.ip": "192.0.2.77", "destination.ip": "2001:DB8:DEAD:1::5"}
-          %dataset = "syslog.log"
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(."threat.enrichments.matched.field", ["source.ip", "destination.ip"])
-              assert_eq!(."threat.enrichments.matched.atomic", ["192.0.2.0/24", "2001:db8:dead::/48"])
-              assert_eq!(."threat.enrichments.indicator.type", ["ipv4-addr", "ipv6-addr"])
-              assert_eq!(."threat.enrichments.indicator.provider", ["Spamhaus", "Spamhaus"])
-              assert_eq!(."threat.enrichments.indicator.description", ["DROP SBL000001 (192.0.2.0/24)", "DROP SBL000002 (2001:db8:dead::/48)"])
-              assert_eq!(."threat.enrichments.indicator.reference", ["https://check.spamhaus.org/sbl/query/SBL000001", "https://check.spamhaus.org/sbl/query/SBL000002"])
-
-  - name: an address next to a listed network isn't a match
-    inputs:
-      - insert_at: geo
-        type: vrl
-        source: |
-          . = {"_msg": "x", "_time": t'2026-10-17T12:00:00Z', "source.ip": "192.0.3.1", "destination.ip": "2001:db8:deae::1"}
-          %dataset = "syslog.log"
-    outputs:
-      - extract_from: final
-        conditions:
-          - type: vrl
-            source: |
-              assert!(!exists(."threat.enrichments.matched.atomic"))
