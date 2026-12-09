@@ -121,6 +121,23 @@ transforms:
         del(.upstream_local_address)
       }
 
+  # Not kept: machines' routine requests that succeeded. The Proxmox hosts' metric pushes
+  # (apps/base/monitoring/vmagent/metrics-route.yaml), the prx-999 VMs' journal pushes
+  # (../../journald-route.yaml), and blackbox's probes, GETs from a pod whose results are its
+  # metrics. A refused or failed one stays, as does anything else a pod sends.
+  envoy_kept:
+    type: filter
+    inputs: [envoy]
+    condition: |
+      site = replace(string(."url.domain") ?? "", r':443$', "")
+      path = ."url.path"
+      routine = (site == "metrics.hirednoobs.com" && path == "/influx/api/v2/write") ||
+        (site == "journald.hirednoobs.com" && path == "/journald") ||
+        (."http.request.method" == "GET" &&
+          starts_with(string(."user_agent.original") ?? "", "Blackbox-Exporter/") &&
+          (ip_cidr_contains("10.245.0.0/16", string(."source.ip") ?? "") ?? false))
+      !(routine && ."event.outcome" == "success")
+
 sinks:
   # The parsed lines go on to vector-aggregator (../aggregator/collectors.yaml), for where its
   # clients are and what's known-bad (geo.yaml, threat-intel.yaml, data only the aggregator
@@ -129,7 +146,7 @@ sinks:
   # (vector-tls), the aggregator's server one (../../collectors-certificate.yaml).
   aggregator:
     type: vector
-    inputs: [envoy]
+    inputs: [envoy_kept]
     address: https://collectors.vector.svc:6000
     tls:
       enabled: true

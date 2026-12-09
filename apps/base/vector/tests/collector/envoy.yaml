@@ -203,3 +203,89 @@ tests:
             source: |
               assert_eq!(."event.dataset", "default.envoy")
               assert!(!exists(."source.ip"))
+
+  - name: "Routine machine requests, not kept: a Proxmox host's metric push, a VM's journal push, a blackbox probe"
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"POST metrics.hirednoobs.com:443/influx/api/v2/write?org=proxmox&bucket=proxmox 204 1ms\",\"start_time\":\"2026-12-09T08:00:00.000Z\",\"method\":\"POST\",\":authority\":\"metrics.hirednoobs.com:443\",\"x-envoy-origin-path\":\"/influx/api/v2/write?org=proxmox&bucket=proxmox\",\"response_code\":\"204\",\"user-agent\":\"libwww-perl/6.78\",\"downstream_remote_address\":\"192.168.111.2:51000\"}",
+            "timestamp": t'2026-12-09T08:00:00.002Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "envoy-gateway", "pod_name": "envoy-public-1", "container_name": "envoy"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"POST journald.hirednoobs.com/journald 200 2ms\",\"start_time\":\"2026-12-09T08:00:00.000Z\",\"method\":\"POST\",\":authority\":\"journald.hirednoobs.com\",\"x-envoy-origin-path\":\"/journald\",\"response_code\":\"200\",\"user-agent\":\"Vector/0.62.0\",\"downstream_remote_address\":\"192.168.111.200:51000\"}",
+            "timestamp": t'2026-12-09T08:00:00.002Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "envoy-gateway", "pod_name": "envoy-public-1", "container_name": "envoy"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"GET radarr.hirednoobs.com/ 302 1ms\",\"start_time\":\"2026-12-09T08:00:00.000Z\",\"method\":\"GET\",\":authority\":\"radarr.hirednoobs.com\",\"x-envoy-origin-path\":\"/\",\"response_code\":\"302\",\"user-agent\":\"Blackbox-Exporter/0.29.1\",\"downstream_remote_address\":\"10.245.5.242:40000\"}",
+            "timestamp": t'2026-12-09T08:00:00.002Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "envoy-gateway", "pod_name": "envoy-public-1", "container_name": "envoy"}
+          }
+    no_outputs_from: [envoy_kept]
+
+  - name: "Requests like the routine ones that are kept: a refused metric push, a failed probe, blackbox's user-agent from outside the pods or not on a GET, Envoy's own line"
+    inputs:
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"POST metrics.hirednoobs.com/influx/api/v2/write 403 1ms\",\"start_time\":\"2026-12-09T08:00:00.000Z\",\"method\":\"POST\",\":authority\":\"metrics.hirednoobs.com\",\"x-envoy-origin-path\":\"/influx/api/v2/write\",\"response_code\":\"403\",\"downstream_remote_address\":\"192.168.50.20:51000\"}",
+            "timestamp": t'2026-12-09T08:00:00.002Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "envoy-gateway", "pod_name": "envoy-public-1", "container_name": "envoy"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"GET radarr.hirednoobs.com/ 503 1ms\",\"start_time\":\"2026-12-09T08:00:00.000Z\",\"method\":\"GET\",\":authority\":\"radarr.hirednoobs.com\",\"x-envoy-origin-path\":\"/\",\"response_code\":\"503\",\"user-agent\":\"Blackbox-Exporter/0.29.1\",\"downstream_remote_address\":\"10.245.5.242:40000\"}",
+            "timestamp": t'2026-12-09T08:00:00.002Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "envoy-gateway", "pod_name": "envoy-public-1", "container_name": "envoy"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"GET radarr.hirednoobs.com/ 200 1ms\",\"start_time\":\"2026-12-09T08:00:00.000Z\",\"method\":\"GET\",\":authority\":\"radarr.hirednoobs.com\",\"x-envoy-origin-path\":\"/\",\"response_code\":\"200\",\"user-agent\":\"Blackbox-Exporter/0.29.1\",\"downstream_remote_address\":\"192.168.50.20:40000\"}",
+            "timestamp": t'2026-12-09T08:00:00.002Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "envoy-gateway", "pod_name": "envoy-public-1", "container_name": "envoy"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "{\"message\":\"POST auth.hirednoobs.com/api/secondfactor/totp 200 1ms\",\"start_time\":\"2026-12-09T08:00:00.000Z\",\"method\":\"POST\",\":authority\":\"auth.hirednoobs.com\",\"x-envoy-origin-path\":\"/api/secondfactor/totp\",\"response_code\":\"200\",\"user-agent\":\"Blackbox-Exporter/0.29.1\",\"downstream_remote_address\":\"10.245.5.242:40000\"}",
+            "timestamp": t'2026-12-09T08:00:00.002Z', "stream": "stdout",
+            "kubernetes": {"pod_namespace": "envoy-gateway", "pod_name": "envoy-public-1", "container_name": "envoy"}
+          }
+      - insert_at: pods
+        type: vrl
+        source: |
+          . = {
+            "message": "[2026-12-09 08:00:00.000][1][warning][config] gRPC config stream closed",
+            "timestamp": t'2026-12-09T08:00:00.000Z', "stream": "stderr",
+            "kubernetes": {"pod_namespace": "envoy-gateway", "pod_name": "envoy-public-1", "container_name": "envoy"}
+          }
+    outputs:
+      - extract_from: envoy_kept
+        conditions:
+          - type: vrl
+            source: assert_eq!(._msg, "POST metrics.hirednoobs.com/influx/api/v2/write 403 1ms")
+          - type: vrl
+            source: assert_eq!(._msg, "GET radarr.hirednoobs.com/ 503 1ms")
+          - type: vrl
+            source: |
+              assert_eq!(._msg, "GET radarr.hirednoobs.com/ 200 1ms")
+              assert_eq!(."source.ip", "192.168.50.20")
+          - type: vrl
+            source: assert_eq!(._msg, "POST auth.hirednoobs.com/api/secondfactor/totp 200 1ms")
+          - type: vrl
+            source: assert_eq!(._msg, "[2026-12-09 08:00:00.000][1][warning][config] gRPC config stream closed")

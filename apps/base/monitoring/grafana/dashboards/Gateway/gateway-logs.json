@@ -1,7 +1,7 @@
 {
   "uid": "gateway-logs",
   "title": "Gateway logs",
-  "description": "Requests through the Gateway from Envoy's access log (envoy.access in VictoriaLogs): sites, clients, paths, errors.",
+  "description": "Requests through the Gateway from Envoy's access log (envoy.access in VictoriaLogs), without machines' routine successful ones (metric and journal pushes, blackbox probes): sites, clients, paths, errors.",
   "tags": [
     "gateway"
   ],
