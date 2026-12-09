@@ -70,7 +70,7 @@ spec:
               done
           env:
             - name: PLUGINS
-              value: victoriametrics-logs-datasource@0.34.0 marcusolsson-dynamictext-panel@6.3.0
+              value: victoriametrics-logs-datasource@0.34.0 marcusolsson-dynamictext-panel@6.3.1
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
