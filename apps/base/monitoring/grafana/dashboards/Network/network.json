@@ -2504,7 +2504,7 @@
       "type": "stat",
       "title": "DNS around Pi-hole",
       "id": 43,
-      "description": "DNS from a device straight to a server on the internet (DnsToOutsideServer), except Pi-hole's own upstream (the lab VLAN to Mullvad's 10.64.0.1).",
+      "description": "DNS from a device straight to a server on the internet (DnsToOutsideServer).",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -2523,7 +2523,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "_time:$__range {event.dataset=\"syslog.log\"} host.ip:=\"192.168.111.1\" event.action:=accept destination.port:in(53, 853) observer.egress.interface.name:in(wgc1, ppp0) source.ip:ipv4_range(\"192.168.0.0/16\") -(source.ip:ipv4_range(\"192.168.111.0/24\") destination.ip:=\"10.64.0.1\") | count() as connections",
+          "expr": "_time:$__range {event.dataset=\"syslog.log\"} host.ip:=\"192.168.111.1\" event.action:=accept destination.port:in(53, 853) observer.egress.interface.name:in(wgc1, ppp0) source.ip:ipv4_range(\"192.168.0.0/16\") | count() as connections",
           "queryType": "stats"
         }
       ],
@@ -2776,7 +2776,7 @@
       "type": "table",
       "title": "DNS to servers on the internet",
       "id": 46,
-      "description": "Every connection to port 53 or 853 out through the VPN or straight out. Expected: the lab VLAN's Pi-hole nodes (Pi-hole to Mullvad, 10.64.0.1) and the router's own fallback (its tunnel address, 10.67.x).",
+      "description": "Every connection to port 53 or 853 out through the VPN or straight out. Expected: only the router's own fallback (its tunnel address, 10.67.x).",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"

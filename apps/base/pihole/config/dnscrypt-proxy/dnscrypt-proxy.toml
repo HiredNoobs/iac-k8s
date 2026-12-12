@@ -1,6 +1,6 @@
-# Pi-hole's fallback upstream (settings.yaml): Quad9 over DNS-over-HTTPS, for the queries Mullvad's
-# resolver fails. HTTPS because, through the router's WireGuard tunnel, plain DNS to any server is
-# answered by Mullvad's resolver and DNS-over-TLS (853) doesn't connect.
+# Pi-hole's upstream (settings.yaml): Quad9 over DNS-over-HTTPS. HTTPS because, through the
+# router's WireGuard tunnel, plain DNS to any server is answered by Mullvad's resolver and
+# DNS-over-TLS (853) doesn't connect.
 # https://github.com/DNSCrypt/dnscrypt-proxy/blob/2.1.21/dnscrypt-proxy/example-dnscrypt-proxy.toml
 
 # Only Pi-hole, in the same pod, asks it.
