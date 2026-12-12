@@ -1,0 +1,34 @@
+# Pi-hole's upstream: its queries over DNS-over-HTTPS to Quad9 and Digitale Gesellschaft, no-logging
+# resolvers that validate DNSSEC. HTTPS because, through the router's WireGuard tunnel, plain DNS to
+# any server is answered by Mullvad's resolver and DNS-over-TLS (853) doesn't connect.
+# https://github.com/DNSCrypt/dnscrypt-proxy/blob/2.1.21/dnscrypt-proxy/example-dnscrypt-proxy.toml
+
+# Only Pi-hole, in the same pod, asks it.
+listen_addresses = ['127.0.0.1:5053']
+
+server_names = ['quad9', 'quad9-alt', 'digitale-gesellschaft', 'digitale-gesellschaft-alt']
+ipv6_servers = false
+require_dnssec = true
+require_nolog = true
+# Quad9's service blocks malicious domains.
+require_nofilter = false
+
+# Pi-hole caches.
+cache = false
+
+# Never used: every stamp below has its server's address.
+bootstrap_resolvers = ['9.9.9.9:53']
+ignore_system_dns = true
+
+# DNSCrypt's public-resolvers.md stamps (quad9-doh-ip4-port443-filter-pri,
+# dns.digitale-gesellschaft.ch) without their certificate hashes: the certificate is checked against
+# the image's CA bundle instead, so a resolver's new intermediate doesn't stop it.
+[static]
+  [static.'quad9']
+    stamp = 'sdns://AgMAAAAAAAAABzkuOS45LjkAEmRuczkucXVhZDkubmV0OjQ0MwovZG5zLXF1ZXJ5'
+  [static.'quad9-alt']
+    stamp = 'sdns://AgMAAAAAAAAADTE0OS4xMTIuMTEyLjkAEmRuczkucXVhZDkubmV0OjQ0MwovZG5zLXF1ZXJ5'
+  [static.'digitale-gesellschaft']
+    stamp = 'sdns://AgcAAAAAAAAADTE4NS45NS4yMTguNDIAHGRucy5kaWdpdGFsZS1nZXNlbGxzY2hhZnQuY2gKL2Rucy1xdWVyeQ'
+  [static.'digitale-gesellschaft-alt']
+    stamp = 'sdns://AgcAAAAAAAAADTE4NS45NS4yMTguNDMAHGRucy5kaWdpdGFsZS1nZXNlbGxzY2hhZnQuY2gKL2Rucy1xdWVyeQ'

@@ -131,11 +131,6 @@
       "versioning": "regex:^(?<major>\\d{4})-(?<minor>\\d{2})$"
     },
     {
-      "description": "Unbound's version and the image's build (1.26.2-0), not the -quic variant: Docker versioning only compares tags with the same build, as a compatibility suffix",
-      "matchPackageNames": ["madnuttah/unbound"],
-      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$"
-    },
-    {
       "description": "Checks before and after merging, every PR first, then the component's own (prBodyNotes add up across rules)",
       "matchPackageNames": ["*"],
       "prBodyNotes": ["After merging: `flux get kustomizations -A` all Ready once Flux has applied it, `deployment status <namespace>` for the pods it rolled, and no new KubePodCrashLooping, KubePodNotReady or FluxResourceNotReady."]
@@ -197,7 +192,7 @@
       "prBodyNotes": ["After: a login to a protected app (Grafana) through Authelia, end to end; Grafana Services → Authelia; LldapDirectoryDrift quiet."]
     },
     {
-      "matchPackageNames": ["pihole/pihole", "madnuttah/unbound"],
+      "matchPackageNames": ["pihole/pihole", "klutchell/dnscrypt-proxy"],
       "prBodyNotes": ["After: names resolve from a LAN client, Grafana Services → Blackbox Exporter's DNS probes up (DnsProbeFailed and PiholeMetricsMissing quiet)."]
     },
     {

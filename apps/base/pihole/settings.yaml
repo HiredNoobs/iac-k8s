@@ -6,8 +6,9 @@ metadata:
   name: pihole-settings
 data:
   TZ: Europe/London
-  # Unbound runs in the same pod (config/unbound/).
-  FTLCONF_dns_upstreams: "127.0.0.1#5335"
+  # dnscrypt-proxy runs in the same pod (config/dnscrypt-proxy/). Pi-hole validates DNSSEC itself.
+  FTLCONF_dns_upstreams: "127.0.0.1#5053"
+  FTLCONF_dns_dnssec: "true"
   FTLCONF_dns_listeningMode: ALL
   FTLCONF_ntp_ipv4_active: "false"
   FTLCONF_ntp_ipv6_active: "false"
