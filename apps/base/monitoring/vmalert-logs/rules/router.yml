@@ -44,13 +44,15 @@ groups:
       # A device asking a DNS server on the internet itself, not the router (which sends it to
       # Pi-hole): a resolver set by hand or built in, a VPN app, or malware keeping its lookups
       # out of Pi-hole's logs and blocklists. DNS Director sends the other networks' DNS to the
-      # router, so from them this means a client exempted or the redirection off. DNS over HTTPS,
-      # Pi-hole's own upstream included, can't be told apart from other HTTPS.
+      # router, so from them this means a client exempted or the redirection off. Pi-hole's own
+      # upstream (Mullvad's 10.64.0.1) leaves from the lab VLAN's nodes. DNS over HTTPS, Pi-hole's
+      # fallback to Quad9 included, can't be told apart from other HTTPS.
       - alert: DnsToOutsideServer
         expr: >-
           {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=accept
           destination.port:in(53, 853) observer.egress.interface.name:in(wgc1, ppp0)
           source.ip:ipv4_range("192.168.0.0/16")
+          -(source.ip:ipv4_range("192.168.111.0/24") destination.ip:="10.64.0.1")
           | copy source.ip as remote_ip, destination.ip as server
           | stats by (remote_ip, server) count() as connections
         labels:

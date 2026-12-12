@@ -111,7 +111,7 @@ spec:
             valid_rcodes: [NOERROR]
             validate_answer_rrs:
               fail_if_not_matches_regexp: ['.*\s0\.0\.0\.0$']
-        # Pi-hole resolves the internet (through its dnscrypt-proxy).
+        # Pi-hole resolves the internet (Mullvad's resolver, or Quad9 through dnscrypt-proxy).
         dns_recursive:
           prober: dns
           timeout: 5s

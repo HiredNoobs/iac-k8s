@@ -26,6 +26,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: pihole
+        # It forwards to Mullvad's DNS (10.64.0.1): left out of lan-deny
+        # (infrastructure/configs/network-policies/lan-deny.yaml).
+        network.hirednoobs.com/lan: allowed
     spec:
       automountServiceAccountToken: false
       affinity:
@@ -103,15 +106,6 @@ spec:
         - name: dnscrypt-proxy
           image: klutchell/dnscrypt-proxy:2.1.21@sha256:fb14dc76eb392bba8fe96beecc7d0370cd3cc49944f2da182e9963c2e2575082
           args: ["-config", "/etc/dnscrypt-proxy/dnscrypt-proxy.toml"]
-          # Started once a name resolves through a resolver (the image's dnsprobe), so a rollout
-          # that can't reach one stops at the first pod. Not readiness: a resolver outage later
-          # mustn't take the pods, and their local records, out of the Service.
-          startupProbe:
-            exec:
-              command: ["/usr/local/bin/dnsprobe", "example.com", "127.0.0.1:5053"]
-            periodSeconds: 5
-            timeoutSeconds: 6
-            failureThreshold: 24
           securityContext:
             runAsNonRoot: true
             runAsUser: 65532

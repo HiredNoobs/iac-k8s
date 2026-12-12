@@ -1,7 +1,7 @@
 # Pi-hole, the LAN's DNS. One replica per Proxmox host, each pod running Pi-hole, its own
-# dnscrypt-proxy (Pi-hole's upstream) and sync-lists. No volume: the block lists are downloaded
-# again when a pod starts and query history doesn't survive a restart. Plain manifests, upstream
-# has no chart.
+# dnscrypt-proxy (Pi-hole's fallback upstream) and sync-lists. No volume: the block lists are
+# downloaded again when a pod starts and query history doesn't survive a restart. Plain manifests,
+# upstream has no chart.
 #
 # The DNS Service's LoadBalancer IP is per cluster (apps/<cluster>/), base has none.
 apiVersion: kustomize.config.k8s.io/v1beta1

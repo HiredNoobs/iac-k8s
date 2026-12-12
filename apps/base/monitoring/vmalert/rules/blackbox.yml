@@ -13,7 +13,7 @@ groups:
           severity: critical
         annotations:
           summary: Pi-hole DNS check failing ({{ $labels.module }})
-          description: "{{ $labels.module }} against {{ $labels.instance }} has failed for 5 minutes: dns_local is the local records, dns_blocked the block lists, dns_recursive resolving through dnscrypt-proxy."
+          description: "{{ $labels.module }} against {{ $labels.instance }} has failed for 5 minutes: dns_local is the local records, dns_blocked the block lists, dns_recursive resolving through Mullvad, or Quad9 when Mullvad fails."
 
       - alert: ProbeFailed
         expr: 'probe_success{module!~"dns_.*"} == 0'
