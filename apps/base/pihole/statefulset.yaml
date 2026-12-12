@@ -26,7 +26,7 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: pihole
-        # Its Unbound forwards to Mullvad's DNS (10.64.0.1): left out of lan-deny
+        # It forwards to Mullvad's DNS (10.64.0.1): left out of lan-deny
         # (infrastructure/configs/network-policies/lan-deny.yaml).
         network.hirednoobs.com/lan: allowed
     spec:
@@ -101,48 +101,30 @@ spec:
               mountPath: /etc/pihole-tls
               readOnly: true
 
-        # Unbound alone, not the image's entrypoint, which first runs unbound-anchor: that fetches
-        # the root's keys from the root servers directly, bypassing the forwarder (pihole.conf).
-        # trust-anchor.conf has the keys instead. As _unbound, the image's user (by number,
-        # runAsNonRoot can't check a name).
-        - name: unbound
-          image: madnuttah/unbound:1.26.2-0@sha256:e122f1fb49f2499d2932cee74bb998c60e6141844485cd54fa3c6ad31ce131cb
-          command: ["/sbin/tini", "--", "/usr/local/unbound/unbound.d/sbin/unbound", "-d", "-c", "/usr/local/unbound/unbound.conf"]
+        # As nonroot, the image's user (by number, runAsNonRoot can't check a name). It writes
+        # nothing: no resolver lists to download, no cache.
+        - name: dnscrypt-proxy
+          image: klutchell/dnscrypt-proxy:2.1.21@sha256:fb14dc76eb392bba8fe96beecc7d0370cd3cc49944f2da182e9963c2e2575082
+          args: ["-config", "/etc/dnscrypt-proxy/dnscrypt-proxy.toml"]
           securityContext:
             runAsNonRoot: true
-            runAsUser: 1000
-            runAsGroup: 1000
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
             seccompProfile:
               type: RuntimeDefault
-          env:
-            - name: TZ
-              value: Europe/London
           resources:
             requests:
-              cpu: 50m
-              memory: 128Mi
+              cpu: 10m
+              memory: 32Mi
             limits:
-              # pihole.conf sets rrset-cache-size 256m and msg-cache-size 128m.
-              memory: 768Mi
+              memory: 128Mi
           volumeMounts:
-            - name: unbound
-              mountPath: /usr/local/unbound/unbound.conf
-              subPath: unbound.conf
-              readOnly: true
-            - name: unbound
-              mountPath: /usr/local/unbound/conf.d/pihole.conf
-              subPath: pihole.conf
-              readOnly: true
-            - name: unbound
-              mountPath: /usr/local/unbound/conf.d/trust-anchor.conf
-              subPath: trust-anchor.conf
-              readOnly: true
-            - name: unbound
-              mountPath: /usr/local/unbound/conf.d/access-control.conf
-              subPath: access-control.conf
+            - name: dnscrypt-proxy
+              mountPath: /etc/dnscrypt-proxy
               readOnly: true
 
         # Keeps Pi-hole's lists in line with config/lists/ through the local API, and pushes
@@ -187,9 +169,9 @@ spec:
               readOnly: true
 
       volumes:
-        - name: unbound
+        - name: dnscrypt-proxy
           configMap:
-            name: unbound
+            name: dnscrypt-proxy
         - name: lists
           configMap:
             name: pihole-lists

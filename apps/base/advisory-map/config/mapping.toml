@@ -491,26 +491,17 @@ kind = "container"
 releases = "registry:docker.io/rabbitmqoperator/messaging-topology-operator"
 
 [[software]]
-query = 'kube_pod_container_info{image_spec=~"(.*/)?unbound:.*"}'
-vendor = "nlnet labs"
-product = "unbound"
+query = 'kube_pod_container_info{image_spec=~"(.*/)?dnscrypt-proxy:.*"}'
+vendor = "dnscrypt"
+product = "dnscrypt-proxy"
+ecosystem = "Go"
+package = "github.com/dnscrypt/dnscrypt-proxy"
 version_label = "image_spec"
 version_regex = ':v?([0-9][^-@]*)'
 target_labels = ["namespace", "container"]
 kind = "container"
-releases = "registry:docker.io/madnuttah/unbound"
-release_regex = '^(\d+\.\d+\.\d+)-\d+$'
-
-[[software]]
-query = 'kube_pod_container_info{image_spec=~"(.*/)?unbound:.*"}'
-vendor = "nlnetlabs"
-product = "unbound"
-version_label = "image_spec"
-version_regex = ':v?([0-9][^-@]*)'
-target_labels = ["namespace", "container"]
-kind = "container"
-releases = "registry:docker.io/madnuttah/unbound"
-release_regex = '^(\d+\.\d+\.\d+)-\d+$'
+releases = "registry:docker.io/klutchell/dnscrypt-proxy"
+release_regex = '^(\d+\.\d+\.\d+)$'
 
 [[software]]
 query = 'kube_pod_container_info{image_spec=~"(.*/)?timberio/vector:.*"}'

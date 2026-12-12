@@ -6,8 +6,12 @@ metadata:
   name: pihole-settings
 data:
   TZ: Europe/London
-  # Unbound runs in the same pod (config/unbound/).
-  FTLCONF_dns_upstreams: "127.0.0.1#5335"
+  # Mullvad's resolver inside the router's WireGuard tunnel, then Quad9 through dnscrypt-proxy in
+  # the same pod (config/dnscrypt-proxy/), in that order (strict-order below): a query goes to
+  # Quad9 when Mullvad answers SERVFAIL or REFUSED, or doesn't answer the client's retry. Pi-hole
+  # validates DNSSEC itself.
+  FTLCONF_dns_upstreams: "10.64.0.1;127.0.0.1#5053"
+  FTLCONF_dns_dnssec: "true"
   FTLCONF_dns_listeningMode: ALL
   FTLCONF_ntp_ipv4_active: "false"
   FTLCONF_ntp_ipv6_active: "false"
@@ -74,10 +78,11 @@ data:
     192.168.111.254 prx-999-srv-mgmt-001.hirednoobs.com;\
     192.168.111.200 git.hirednoobs.com;\
     192.168.111.202 vault.hirednoobs.com;"
-  # A local=/<name>/ line for each record above, so Pi-hole answers every query type for those
-  # names itself (e.g. an empty AAAA or HTTPS answer) instead of forwarding them upstream. Keep
-  # it in line with the records.
+  # strict-order for the upstreams' order (dns_upstreams), then a local=/<name>/ line for each
+  # record above, so Pi-hole answers every query type for those names itself (e.g. an empty AAAA
+  # or HTTPS answer) instead of forwarding them upstream. Keep it in line with the records.
   FTLCONF_misc_dnsmasq_lines: "\
+    strict-order;\
     local=/advisory-map.hirednoobs.com/;\
     local=/alertmanager.hirednoobs.com/;\
     local=/auth.hirednoobs.com/;\

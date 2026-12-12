@@ -45,8 +45,8 @@ groups:
       # Pi-hole): a resolver set by hand or built in, a VPN app, or malware keeping its lookups
       # out of Pi-hole's logs and blocklists. DNS Director sends the other networks' DNS to the
       # router, so from them this means a client exempted or the redirection off. Pi-hole's own
-      # upstream (unbound to Mullvad's 10.64.0.1) leaves from the lab VLAN's nodes. DNS over
-      # HTTPS can't be told apart from other HTTPS.
+      # upstream (Mullvad's 10.64.0.1) leaves from the lab VLAN's nodes. DNS over HTTPS, Pi-hole's
+      # fallback to Quad9 included, can't be told apart from other HTTPS.
       - alert: DnsToOutsideServer
         expr: >-
           {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=accept

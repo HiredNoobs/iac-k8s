@@ -2776,7 +2776,7 @@
       "type": "table",
       "title": "DNS to servers on the internet",
       "id": 46,
-      "description": "Every connection to port 53 or 853 out through the VPN or straight out. Expected: the lab VLAN's Pi-hole nodes (unbound to Mullvad, 10.64.0.1) and the router's own fallback (its tunnel address, 10.67.x).",
+      "description": "Every connection to port 53 or 853 out through the VPN or straight out. Expected: the lab VLAN's Pi-hole nodes (Pi-hole to Mullvad, 10.64.0.1) and the router's own fallback (its tunnel address, 10.67.x).",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
