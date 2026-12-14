@@ -19,6 +19,7 @@ import difflib
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -41,16 +42,24 @@ def chart_args(release: dict, sources: dict) -> list[str]:
 
 
 def roles(rendered: str, namespace: str) -> list[dict]:
-    """The rendered roles and bindings, only what they grant (no chart-version labels)."""
-    kept = []
+    """The rendered roles and bindings, only what they grant (no chart-version labels). One the
+    chart stamps into several namespaces (a namespace list: Reloader's, Envoy Gateway's) is kept
+    once without them, namespace-lists.py checks the lists."""
+    found = []
     for doc in yaml.safe_load_all(rendered):
         if not doc or doc.get("kind") not in RBAC:
             continue
-        metadata = {"name": doc["metadata"]["name"]}
-        if doc["kind"].startswith("Role"):
-            metadata["namespace"] = doc["metadata"].get("namespace", namespace)
         grants = {k: doc[k] for k in ("rules", "aggregationRule", "roleRef", "subjects") if k in doc}
-        kept.append({"kind": doc["kind"], "metadata": metadata} | grants)
+        role = {"kind": doc["kind"], "metadata": {"name": doc["metadata"]["name"]}} | grants
+        role_namespace = doc["metadata"].get("namespace", namespace) if doc["kind"].startswith("Role") else None
+        found.append((role, role_namespace))
+    copies = Counter(json.dumps(role, sort_keys=True) for role, _ in found)
+    kept = []
+    for role, role_namespace in found:
+        if role_namespace and copies[json.dumps(role, sort_keys=True)] == 1:
+            role["metadata"]["namespace"] = role_namespace
+        if role not in kept:
+            kept.append(role)
     return sorted(kept, key=lambda doc: (doc["kind"], doc["metadata"].get("namespace", ""), doc["metadata"]["name"]))
 
 
