@@ -1,4 +1,3 @@
-# Everything on port 80 is redirected to HTTPS.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

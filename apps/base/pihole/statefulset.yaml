@@ -2,8 +2,6 @@
 # replica with nowhere to go stays Pending, so there are as many replicas as hosts.
 # A StatefulSet for the stable pod names (pihole-0.pihole.pihole.svc: the per replica web UIs
 # and homepage's widgets), the replicas are independent.
-#
-# The web UI's certificate is from the internal CA (certificate.yaml), the Gateway verifies it.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

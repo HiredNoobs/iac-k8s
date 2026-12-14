@@ -3,27 +3,7 @@
 # msg=audit(<time>:<serial>) (SYSCALL, AVC, PATH, CWD, PROCTITLE, ...), ended by EOE when the event
 # had a syscall; they're put together per serial (one node's records: each Vector gets its own
 # node's) and mapped as Auditbeat names them (go-libaudit's normalisations) where ECS has a field,
-# Elastic's auditd integration otherwise (its user.* ids), custom fields for the rest:
-#   _msg               the main record's text (the first one that isn't SYSCALL, PATH, CWD,
-#                      PROCTITLE, EOE, SOCKADDR or EXECVE, else SYSCALL), all the records as they
-#                      came in event.original; its type as event.code
-#   event.action       violated-selinux-policy, loaded-firewall-rule-to,
-#                      changed-promiscuous-mode-on-device, else the type lower case
-#   event.outcome      from the syscall's success (an AVC in permissive mode didn't block it); an
-#                      AVC that did block (permissive=0) has event.type denied
-#   event.sequence     the serial
-#   process.*          pid, parent.pid, name (comm), executable, working_directory (CWD), title
-#                      (PROCTITLE, NULs as spaces: the kernel cuts it at 128 bytes, so no args)
-#   user.*             id, group.id, effective.*, saved.*, filesystem.*, audit.id, terminal
-#   file.*             from the PATH record that isn't the parent directory: path, inode, device,
-#                      mode (permission bits), uid, gid
-#   Selinux.*          Subject.Context, Object.Context, Object.Class, Permissions, Result,
-#                      Permissive (the first AVC's; permissions from the AVCs on the same object)
-#   Syscall.*          Name (x86_64), Exit (the syscall's return value)
-#   Firewall.*         NETFILTER_CFG's Table, Generation, Entries, Operation; family as network.type
-#   Bpf.*              BPF's ProgramId, Operation
-#   Interface.*        ANOM_PROMISCUOUS' Name, Promiscuous
-#   Audit.Data         any other key of the main record or SYSCALL, as audit wrote it
+# Elastic's auditd integration otherwise (its user.* ids), custom fields for the rest.
 # Dropped: the syscall's arguments (a0-a3, items), unset ids (4294967295), values audit writes as
 # ?, (null) or (none), keys repeating a mapped one; event.original has them.
 
@@ -118,6 +98,7 @@ transforms:
         } else if rtype == "CWD" {
           cwd = f.cwd
         } else if rtype == "PROCTITLE" && is_string(f.proctitle) {
+          # Not split into process.args: the kernel cuts it at 128 bytes.
           title = strip_whitespace(replace(string!(f.proctitle), r'\x00', " "))
         } else if rtype == "PATH" && f.nametype != "PARENT" {
           target_path = f
@@ -172,6 +153,7 @@ transforms:
       if cwd != null { ."process.working_directory" = cwd }
       if title != null && title != "" { ."process.title" = title }
 
+      # The syscall's success: an AVC in permissive mode didn't block it.
       success = src.success
       if success == "yes" { ."event.outcome" = "success" } else if success == "no" { ."event.outcome" = "failure" }
       arch = src.arch

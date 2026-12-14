@@ -80,7 +80,6 @@ transforms:
           ."log.syslog.version" = to_string(s.version)
           ._time = s.timestamp
         }
-        # As log.syslog.* and the level (../common/pipeline.yaml's ecs).
         %severity = s.severity
         %facility = s.facility
         if is_string(s.hostname) && s.hostname != "-" {

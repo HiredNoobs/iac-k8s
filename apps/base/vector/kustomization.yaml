@@ -1,5 +1,4 @@
-# Logs into VictoriaLogs (apps/base/monitoring), mapped to ECS fields: the collectors on each node
-# and vector-aggregator for other machines' logs. Sources and enrichment: docs/logging.md.
+# Vector: logs into VictoriaLogs, mapped to ECS fields (docs/logging.md).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: vector

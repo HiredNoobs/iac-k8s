@@ -1,5 +1,3 @@
-# The image is the chart's appVersion pinned by its digest (the multi-arch index), set by
-# update-pins.sh when the chart's version changes.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

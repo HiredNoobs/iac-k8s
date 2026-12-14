@@ -31,6 +31,28 @@ The aggregator adds two things to the lines it handles, before the common pipeli
 
 Both are fetched when the aggregator starts and every 6 hours after that, and Vector reloads them in place. The security detections on these logs are vmalert-logs' rules (``apps/base/monitoring/vmalert-logs/rules/``).
 
+## Field names
+
+Every line's fields have ECS names (https://www.elastic.co/guide/en/ecs/current/), written as flat dotted keys so they can't clash with an app's own field of the same top-level name (the same field in VictoriaLogs either way). ``config/common/pipeline.yaml`` sets the common ones:
+
+| Field | What |
+| --- | --- |
+| ``event.dataset`` | Which source: its own name (``envoy.access``, ...) or ``<namespace>.<container>`` |
+| ``event.provider`` | What wrote it: the dataset's first part (``envoy``, ...) or the image's name (``source-controller``, ...), else the container's |
+| ``host.hostname`` | The node's hostname (its name): the pod's, or for a Kubernetes event the node it happened on (none for a cluster-wide one) |
+| ``host.name`` | The node's FQDN, ``<hostname>.<NODE_DOMAIN>`` (``daemonset.yaml``, ``aggregator.yaml``) |
+| ``log.level`` | The app's level as ``debug``, ``info``, ``notice``, ``warning``, ``error`` or ``critical`` |
+| ``event.kind`` | ``event``, ``alert`` (Falco's), or ``pipeline_error``: a line Vector couldn't parse (``error.type`` ``remap_error`` or ``format_mismatch``, ``error.message`` why), kept as it is |
+| ``tags`` | ``generic`` added for a line without a parser of its own |
+| ``related.ip``, ``related.user`` | Every address and user the event names |
+| ``event.ingested`` | When it left for VictoriaLogs (minus ``_time``: how long the line took) |
+
+The stream fields are ``event.dataset``, ``event.kind``, ``host.name``, ``kubernetes.namespace``, ``kubernetes.pod.name`` and ``kubernetes.container.name``.
+
+- Each source with an Elastic integration (Envoy, Falco, the audit log) is mapped as it maps it, unless noted. The level is the exception: ``log.level`` is always one vocabulary.
+- A source's own field that has an ECS field is dropped once it's been moved (Envoy's ``downstream_remote_address``, ``:authority``, ...; Authelia's ``remote_ip``; Falco's rule, priority and output fields with an ECS home; the audit event's verb, ``requestURI``, ...; a JSON line's level, logger, error and zap's caller). A value that doesn't parse stays where it was.
+- A field with no ECS field is a custom field: capitalised under a generic concept (Envoy's response flags as ``Proxy.ResponseFlags``, the audit event's stage as ``Orchestrator.Audit.Stage``, ...), as ECS recommends: ECS names are lower case, so these can't clash with a future ECS field. Maps that are a source's own data (Falco's leftover output fields under ``Sensor.Fields``, the audit event's request and response bodies and annotations) keep their keys.
+
 ## Tests
 
 ``apps/base/vector/tests/`` has unit tests for each source, a file per source under the side that parses it. CI runs them when ``apps/base/vector/`` changes. ``tests/README.md`` says how to run them locally.

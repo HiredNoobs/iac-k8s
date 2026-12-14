@@ -51,8 +51,7 @@ transforms:
         if is_string(.reason) { ."event.reason" = .reason }
         if is_string(.action) && .action != "" { ."event.action" = .action }
         if is_string(.metadata.uid) { ."event.id" = .metadata.uid }
-        # The object it's about, as orchestrator.* (../common/pipeline.yaml's ecs; the kind lower
-        # case: pod, kustomization).
+        # The object it's about, as orchestrator.*.
         %object = .involvedObject
         # A container in a pod: spec.containers{<name>}.
         field = string(.involvedObject.fieldPath) ?? ""

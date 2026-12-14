@@ -1,6 +1,3 @@
-# Cluster-wide infrastructure, before any app. Controllers first (wait: their CRDs must exist),
-# then the configs using those CRDs (ClusterSecretStore, ClusterIssuer, StorageClasses, ...) and
-# the operators whose manifests use them (cert-manager Certificates for their webhooks).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -15,6 +12,7 @@ spec:
     name: flux-system
   path: ./infrastructure/controllers
   prune: true
+  # The configs and operators use the controllers' CRDs.
   wait: true
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1

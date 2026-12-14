@@ -71,7 +71,6 @@ transforms:
           . = set!(., [to], x)
         }
       }
-      # PRIORITY and SYSLOG_FACILITY as log.syslog.* and the level (../common/pipeline.yaml's ecs).
       %severity = to_int(get!(j, ["PRIORITY"]) || "") ?? null
       %facility = to_int(get!(j, ["SYSLOG_FACILITY"]) || "") ?? null
       # The rest of the journal's fields, as Systemd.Journal.<Name> (_SYSTEMD_INVOCATION_ID is
@@ -138,7 +137,7 @@ transforms:
           %dataset = "vault.log"
           line, err = parse_regex(msg, r'^\S+ \[(?P<level>[A-Z]+)\]\s+(?:(?P<logger>[^:\s]+): )?')
           if err == null {
-            # Normalised with the others (../common/pipeline.yaml's ecs), over the PRIORITY's.
+            # Over the PRIORITY's level.
             .level = line.level
             if line.logger != null { ."log.logger" = line.logger }
           }

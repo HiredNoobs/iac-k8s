@@ -35,5 +35,4 @@ metadata:
   name: service-exposure
 spec:
   policyName: service-exposure
-  # Recorded in the audit log and returned as a warning, nothing is refused.
   validationActions: [Audit, Warn]

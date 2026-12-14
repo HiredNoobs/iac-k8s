@@ -1,6 +1,6 @@
-# Monitoring, from stack-grafana: Grafana, VictoriaMetrics, VictoriaLogs, vmagent, vmalert and
-# Alertmanager, each a single instance. Plain manifests, the stack's. Plus vmalert-logs (a second
-# vmalert, for the log rules), kube-state-metrics and blackbox_exporter (upstream's charts).
+# Monitoring: Grafana, VictoriaMetrics, VictoriaLogs, vmagent, vmalert and Alertmanager, each a
+# single instance, as plain manifests. Plus vmalert-logs (a second vmalert, for the log rules),
+# kube-state-metrics and blackbox_exporter (upstream's charts).
 # node_exporter is its own app (apps/base/node-exporter, it needs a privileged namespace), Vector
 # (apps/base/vector) ships the logs into VictoriaLogs.
 #
@@ -11,6 +11,9 @@
 # The components talk to each other over TLS by their service names (<component>.monitoring.svc),
 # each with its own server certificate from the monitoring-ca ClusterIssuer
 # (<component>/certificate.yaml), and check each other with ca.crt from their own secret.
+# cert-manager renews the certificates, Reloader restarts the pods to load them. Each site's route
+# (<component>/routes.yaml) goes to a Backend rather than the Service, so Envoy verifies the
+# certificate too: against ca.crt in <component>-tls and the service name (sni).
 # Grafana, VictoriaMetrics and VictoriaLogs keep their data on Longhorn volumes.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

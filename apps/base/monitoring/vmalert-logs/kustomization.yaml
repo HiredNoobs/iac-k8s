@@ -5,7 +5,7 @@ resources:
   - deployment.yaml
   - service.yaml
   - routes.yaml
-# One file per log source. A change rolls the pod.
+# One file per log source. Each group's interval is also the window its queries count over.
 #
 # Detections are labelled severity, source (the log source), mitre_tactic and mitre_technique
 # (e.g. credential-access, T1110.001), and annotated summary, description and runbook (what to

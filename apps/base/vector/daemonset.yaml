@@ -1,9 +1,7 @@
-# The collectors: Vector (config/common/, config/collector/) on every node: every pod's log files
-# (/var/log/pods), on the control planes kube-apiserver's audit log (/var/log/audit/kube, as its own
-# user, 65534), and the node's own Talos logs (service.yaml's talos-logs). Root with only
-# CAP_DAC_READ_SEARCH: it can read those files and write its read positions and buffer to the node
-# (/var/lib/vector), nothing else. Its service account reads pods, namespaces and nodes (rbac.yaml)
-# for the logs' metadata. What other machines send goes to vector-aggregator (aggregator.yaml).
+# The collectors, Vector on every node (docs/logging.md). Root with only CAP_DAC_READ_SEARCH: it
+# can read the pods' log files and kube-apiserver's audit log (as its own user, 65534) and write
+# its read positions and buffer to the node (/var/lib/vector), nothing else. Its service account
+# reads pods, namespaces and nodes (rbac.yaml) for the logs' metadata.
 #
 # The selector is the DaemonSet's first one (it can't change); the Services pick these pods by
 # app.kubernetes.io/component too, as the aggregator's pods are app.kubernetes.io/name vector.

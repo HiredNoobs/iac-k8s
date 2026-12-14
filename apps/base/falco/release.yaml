@@ -6,7 +6,7 @@
 # Pinned like everything else: falcoctl is off (it downloads rules and plugins from ghcr.io at
 # every start and follows falco-rules:5, a moving tag). The image ships the rules
 # (/etc/falco/falco_rules.yaml, Falco's stable set) and the container plugin, so both change
-# only with the image. Our own exceptions and rules would go in customRules.
+# only with the image.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:

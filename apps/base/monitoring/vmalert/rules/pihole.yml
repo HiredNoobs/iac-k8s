@@ -49,8 +49,7 @@ groups:
           summary: Pi-hole block list not downloaded for a day ({{ $labels.pod }})
           description: "sync-lists on {{ $labels.pod }} last downloaded {{ $labels.list }} {{ $value | humanizeDuration }} ago, Pi-hole is using that copy. Its log says why the downloads fail."
 
-      # The lists come to about 2.1M domains. A fresh pod has none until its first gravity
-      # update, which takes a few minutes.
+      # A fresh pod blocks no domains until its first gravity update, which takes a few minutes.
       - alert: PiholeGravityLow
         expr: 'pihole_domains_being_blocked < 1000000'
         for: 30m
@@ -58,7 +57,7 @@ groups:
           severity: warning
         annotations:
           summary: Pi-hole is blocking few domains ({{ $labels.pod }})
-          description: "{{ $labels.pod }} has {{ $value | humanize }} domains on its block lists, expected about 2.1M."
+          description: "{{ $labels.pod }} has {{ $value | humanize }} domains on its block lists, expected well over 1M."
 
       # sync-lists re-syncs hourly, a sync that hasn't succeeded in 3 hours means changes in git
       # and failed list retries aren't being applied.

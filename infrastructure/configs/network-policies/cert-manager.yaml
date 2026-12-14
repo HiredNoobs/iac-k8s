@@ -21,9 +21,7 @@ spec:
             - port: http-metrics
               protocol: TCP
 ---
-# Learning what cert-manager connects to: every connection is allowed, and its DNS goes through the
-# Cilium agents' proxy, so Hubble records each name it looks up (exported to VictoriaLogs,
-# infrastructure/controllers/cilium/release.yaml).
+# Egress learning (infrastructure/controllers/cilium/release.yaml).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

@@ -1,8 +1,6 @@
-# Where public addresses are: after the parsers, before the common end. For a line's source.ip
-# and destination.ip that are public (not private, loopback, link-local, CGNAT, multicast or a
-# documentation range), as Elastic's geoip processor: <side>.geo.continent_name,
-# country_iso_code, country_name, region_name, city_name, location.lat/lon, and <side>.as.number,
-# as.organization.name. An address the data doesn't know gets none of them.
+# Where public addresses are: after the parsers, before the common end. A line's public source.ip
+# and destination.ip, as Elastic's geoip processor maps them. An address the data doesn't know
+# gets none of the fields.
 #
 # The data is DB-IP's IP to City Lite and IP to ASN Lite (https://db-ip.com, CC BY 4.0: credit
 # DB-IP where it's shown), MMDB files the aggregator's init container downloads into its volume

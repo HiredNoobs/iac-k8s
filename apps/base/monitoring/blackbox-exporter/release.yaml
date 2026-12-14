@@ -99,8 +99,9 @@ spec:
             valid_rcodes: [NOERROR]
             validate_answer_rrs:
               fail_if_not_matches_regexp: ['.*\s192\.168\.111\.101$']
-        # Pi-hole blocks: googlesyndication.com is on HaGeZi Pro (config/lists/adlists.txt), a
-        # blocked name gets 0.0.0.0. Fails if the lists didn't load.
+        # Pi-hole blocks: googlesyndication.com is on the block lists
+        # (apps/base/pihole/config/lists/adlists.txt), a blocked name gets 0.0.0.0. Fails if the
+        # lists didn't load.
         dns_blocked:
           prober: dns
           timeout: 5s
@@ -111,7 +112,7 @@ spec:
             valid_rcodes: [NOERROR]
             validate_answer_rrs:
               fail_if_not_matches_regexp: ['.*\s0\.0\.0\.0$']
-        # Pi-hole resolves the internet (Quad9 through dnscrypt-proxy).
+        # Pi-hole resolves the internet through its upstream.
         dns_recursive:
           prober: dns
           timeout: 5s

@@ -1,20 +1,8 @@
 # kube-apiserver's audit log (iac-homelab's audit policy, shipped by apps/base/vector),
-# event.dataset kubernetes.audit. Each event is one log line with Vector's ECS fields: the object
-# as orchestrator.resource.type (pods, secrets, ...), orchestrator.namespace and
-# orchestrator.resource.name (objectRef), user.name (the event's user.username), event.action
-# (its verb), source.ip (the client, sourceIPs[0]), http.response.status_code, error.message
-# (responseStatus.message), url.original, url.path and url.query (requestURI) and event.id
-# (auditID); and the rest as custom fields: Orchestrator.Resource.Subresource and .ApiGroup,
-# Orchestrator.Audit.RequestObject.* (the request body, for RBAC changes and directly created
-# pods), Orchestrator.Audit.Annotations.* (the admission plugins' notes, keys as they are).
-#
-# The policy leaves out the control plane's own traffic, kubelets, and reads by the controllers
-# deployed from git (flux-system, kube-system, cert-manager, external-secrets, envoy-gateway,
-# kube-vip, kubelet-serving-cert-approver, longhorn-system, metrics-server, rabbitmq-system,
-# reloader, monitoring, vector), so a read that is logged is a person's or an app's. Writes are
-# always logged. "admin" is the Talos-generated kubeconfig's user (mgmt, 192.168.111.254).
-#
-# Each group's interval is also the window its queries count over.
+# event.dataset kubernetes.audit, one line per event. The policy leaves out the control plane's own
+# traffic, kubelets, and reads by the controllers deployed from git, so a read that is logged is a
+# person's or an app's. Writes are always logged. "admin" is the Talos-generated kubeconfig's user
+# (mgmt).
 groups:
   - name: kube-audit
     type: vlogs
@@ -44,8 +32,6 @@ groups:
             the user's other requests in the audit log and the client in Investigation.
             Trigger: kubectl -n homepage exec deploy/homepage -- true
 
-      # Reads by the controllers are left out by the policy, so any logged Secret read is a
-      # person's or an app's.
       - alert: KubeSecretRead
         expr: >-
           {event.dataset="kubernetes.audit"} orchestrator.resource.type:=secrets event.action:in("get", "list", "watch")

@@ -31,5 +31,4 @@ metadata:
   name: images-pinned-by-digest
 spec:
   policyName: images-pinned-by-digest
-  # Recorded in the audit log and returned as a warning, nothing is refused.
   validationActions: [Audit, Warn]

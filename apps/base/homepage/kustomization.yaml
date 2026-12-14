@@ -12,7 +12,6 @@ resources:
   - service.yaml
   - httproute.yaml
   - security-policy.yaml
-# The name gets a hash of the files, so a config change rolls the pods.
 configMapGenerator:
   - name: homepage-config
     files:

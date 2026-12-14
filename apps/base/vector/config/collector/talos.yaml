@@ -1,29 +1,6 @@
 # The nodes' own Talos logs, sent by Talos (iac-homelab's talos-cluster module: machine.logging)
-# to the talos-logs Service (service.yaml), which takes them to the Vector on the same node. Its
-# services' lines (machined, apid, trustd, kubelet, containerd, etcd, ...) as talos.log with the
-# service as service.name, the kernel's (service kernel) as talos.kernel. The node is the
-# receiving Vector's (internalTrafficPolicy: Local), not a field of the line. A line that isn't
-# Talos' JSON is kept as a pipeline_error.
-#
-# What's parsed beyond Talos' own fields:
-#   kernel             "<facility>: <severity>: [<time>]: <message>", the facility and severity
-#                      as log.syslog.*. The kernel's continuation lines (SUBSYSTEM=..., DEVICE=...,
-#                      which belong to the line before) are dropped (talos_kept).
-#   Talos' text        "<time> <LEVEL> <message>" (its controllers, dns-resolve-cache, ...) and Go's
-#                      "<date> <time> [<file>.go:<line>: ]<message>" (apid, trustd, machined)
-#   gRPC requests      apid's, trustd's and machined's: "[<server> ]<code> [<method>] <duration>
-#                      unary|stream <status>[ {<authorisation>}][ (<metadata>)]": the method as
-#                      event.action, the code as Rpc.Grpc.StatusCode (custom), the authorisation
-#                      reason as Rpc.Authorization (custom), the caller from the metadata
-#   dns-resolve-cache  each query and response as dns.* (as Elastic's CoreDNS integration); only
-#                      failed answers are kept, bar gRPC's service config lookups (talos_kept)
-#   syslogd            what processes on the node send to /dev/log (the QEMU guest agent): its
-#                      content as _msg, the syslog header as log.syslog.*
-#   auditd             the kernel's audit records, one event each in talos.audit
-#                      (talos-audit.yaml)
-# The whole line is kept in event.original where _msg became part of it. Talos' controllers (its
-# own, not Kubernetes') as Talos.Controller; component goes when it's the service. Any other key
-# a service logs is kept as it came (tags generic, unless the line was mapped as above).
+# to the talos-logs Service (service.yaml), which takes them to the Vector on the same node
+# (internalTrafficPolicy: Local): the node is the receiving Vector's, not a field of the line.
 
 sources:
   # One JSON object per line. Talos already parsed its services' own JSON: msg, talos-level,
@@ -72,7 +49,7 @@ transforms:
           ."event.original" = msg
           ._msg = k.msg
           ._time = parse_timestamp(string!(k.time), "%+") ?? ._time
-          # As log.syslog.* and the level, over Talos' (../common/pipeline.yaml's ecs).
+          # As log.syslog.* and the level, over Talos'.
           %facility = k.facility
           %severity = k.severity
           del(.level)
@@ -83,8 +60,7 @@ transforms:
         # priority, hostname and tag; tag is "unknown" when it found no program name, and the
         # content then starts with the ": " after it.
         ._msg = strip_whitespace(replace(string!(del(.content)), r'^: ', ""))
-        # As log.syslog.* (the priority from the two) and the level, over Talos'
-        # (../common/pipeline.yaml's ecs).
+        # As log.syslog.* (the priority from the two) and the level, over Talos'.
         %facility = to_int(del(.facility) || "") ?? null
         %severity = to_int(del(.severity) || "") ?? null
         del(.priority)

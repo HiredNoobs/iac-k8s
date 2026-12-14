@@ -1,7 +1,5 @@
 # Redis' own log (apps/base/redis, event.dataset redis.redis: Vector's generic parser, so _msg is
 # the message after Redis' "<pid>:<role> <time> <level mark> " prefix).
-#
-# Each group's interval is also the window its queries count over.
 groups:
   - name: redis
     type: vlogs

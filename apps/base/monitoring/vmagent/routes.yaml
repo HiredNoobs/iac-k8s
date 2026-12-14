@@ -1,6 +1,3 @@
-# vmagent.hirednoobs.com, behind Authelia (../security-policy.yaml). A Backend rather than the
-# Service: vmagent serves HTTPS, and Envoy verifies its certificate against the monitoring CA
-# (ca.crt in vmagent-tls) and the service name (sni, one of the certificate's dnsNames).
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: Backend
 metadata:

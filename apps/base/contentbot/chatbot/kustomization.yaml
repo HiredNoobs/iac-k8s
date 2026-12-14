@@ -1,4 +1,3 @@
-# The chatbot, in the CyTube channel (../deployment).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

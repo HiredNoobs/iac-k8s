@@ -14,8 +14,6 @@
 # from the level (critical stays critical, error and warning are warning). Notice-level events (a
 # shell in a container, a pod talking to the API) aren't alerted: they're in VictoriaLogs and the
 # Security dashboards.
-#
-# Each group's interval is also the window its queries count over.
 groups:
   - name: falco
     type: vlogs

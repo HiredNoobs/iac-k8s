@@ -95,7 +95,6 @@ spec:
       containers:
         - name: rabbitmq
           image: rabbitmq:4.4.0-management@sha256:af6f50d38098d8bd52fef7f3fa85015dd8b2bf6def58e995bf584ae9ba0f6407
-          # Talos warns about anything short of the restricted pod security standard.
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -122,7 +121,6 @@ spec:
               value: "-proto_dist inet_tls -ssl_dist_optfile /etc/rabbitmq/inter_node_tls.config"
             - name: RABBITMQ_CTL_ERL_ARGS
               value: "-proto_dist inet_tls -ssl_dist_optfile /etc/rabbitmq/inter_node_tls.config"
-          # RABBITMQ_DEFAULT_USER and RABBITMQ_DEFAULT_PASS, only used when the cluster is new.
           envFrom:
             - secretRef:
                 name: rabbitmq-default-user

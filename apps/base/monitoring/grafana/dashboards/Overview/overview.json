@@ -661,7 +661,7 @@
           "fields": ""
         }
       },
-      "description": "vmalert.hirednoobs.com/vmalert/alerts, or CLI: `kubectl -n monitoring port-forward svc/vmalert 8880` then `curl -sk https://localhost:8880/api/v1/alerts`"
+      "description": "One row per firing alert; Firing alerts, above, has the CLI."
     },
     {
       "type": "row",
@@ -1203,7 +1203,7 @@
       "type": "stat",
       "title": "Pi-hole DNS",
       "id": 27,
-      "description": "Pi-hole on its LoadBalancer IP (.100): local answers a local record, blocked a name on the block lists with 0.0.0.0, recursive the internet through Quad9.\n\nCLI: `dig @192.168.111.100 homepage.hirednoobs.com`, `dig @192.168.111.100 googlesyndication.com`, `dig @192.168.111.100 example.com`",
+      "description": "Pi-hole on its LoadBalancer IP (.100): local answers a local record, blocked a name on the block lists with 0.0.0.0, recursive the internet through Pi-hole's upstream.\n\nCLI: `dig @192.168.111.100 homepage.hirednoobs.com`, `dig @192.168.111.100 googlesyndication.com`, `dig @192.168.111.100 example.com`",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1279,7 +1279,7 @@
       "type": "stat",
       "title": "LoadBalancer IPs",
       "id": 28,
-      "description": "The services clients outside the cluster use: RabbitMQ (.103, its metrics port) and rsyslog (.104, the port answers).\n\nCLI: `kubectl -n monitoring port-forward svc/blackbox-exporter 9115`, then `curl 'localhost:9115/probe?module=<module>&target=<target>&debug=true'`",
+      "description": "The services clients outside the cluster use: RabbitMQ (.103, its metrics port) and rsyslog (.104, the port answers).\n\nCLI: as Sites down.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1431,7 +1431,7 @@
       "type": "stat",
       "title": "Domains blocked",
       "id": 30,
-      "description": "Domains on the block lists, the fewest of any Pi-hole pod. About 2.1M with every list loaded, red below 1M (a list failed to download).\n\nCLI: `kubectl -n pihole logs pihole-0 -c sync-lists | grep -E 'domains|WARNING'`",
+      "description": "Domains on the block lists, the fewest of any Pi-hole pod. Red below 1M (a list failed to download).\n\nCLI: `kubectl -n pihole logs pihole-0 -c sync-lists | grep -E 'domains|WARNING'`",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1615,7 +1615,7 @@
       "type": "timeseries",
       "title": "Slowest sites",
       "id": 33,
-      "description": "How long each site's blackbox check takes (DNS, TLS and the response, through the Gateway), the slowest eight.\n\nCLI: `kubectl -n monitoring port-forward svc/blackbox-exporter 9115`, then `curl 'localhost:9115/probe?module=<module>&target=<target>&debug=true'`",
+      "description": "How long each site's blackbox check takes (DNS, TLS and the response, through the Gateway), the slowest eight.\n\nCLI: as Sites down.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

@@ -1,6 +1,4 @@
 # Every pod's log (apps/base/vector/config/collector/pods.yaml), whatever its format.
-#
-# Each group's interval is also the window its queries count over.
 groups:
   - name: pods
     type: vlogs

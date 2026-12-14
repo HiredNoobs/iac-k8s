@@ -1,15 +1,6 @@
-# kube-apiserver's audit log, on the control planes: each event as one JSON line, with
-#   _msg       "<verb> <requestURI> <code> by <user>", a summary to read in lists
-#   _time      when the response completed (stageTimestamp)
-# the common fields: event.dataset (kubernetes.audit), event.provider (kube-apiserver),
-# event.kind, host.hostname, host.name, related.*, and as Elastic's Kubernetes audit integration
-# source.ip and client.ip (the client, sourceIPs[0]), user.name, user.id, user_agent.original,
-# event.action (the verb), event.outcome (the authorizer's decision), orchestrator.* (the object),
-# plus user.group.name, http.response.status_code, error.message (the response's message),
-# url.original, url.path and url.query (requestURI), event.id (auditID), event.start and
-# event.end (when it was received and completed). The rest under Orchestrator.Resource.* and
-# Orchestrator.Audit.*. A line that isn't JSON is kept as a pipeline_error. Routine requests that
-# succeeded aren't kept (events_kept).
+# kube-apiserver's audit log, on the control planes: each event as one JSON line, mapped as
+# Elastic's Kubernetes audit integration, with the common fields set here (handoff.yaml's
+# to_final). Routine requests that succeeded aren't kept (events_kept).
 
 sources:
   audit:

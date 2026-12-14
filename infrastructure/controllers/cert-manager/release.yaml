@@ -1,7 +1,3 @@
-# Each image is the chart's appVersion pinned by its digest (the multi-arch index), set by
-# update-pins.sh when the chart's version changes. The CRDs come with the chart (crds.enabled), add
-# their schemas to lint.yml. They're kept if the release is removed (crds.keep), deleting them would
-# delete every Certificate and Issuer in the cluster.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -19,6 +15,8 @@ spec:
   values:
     crds:
       enabled: true
+      # Kept if the release is removed: deleting the CRDs would delete every Certificate and Issuer
+      # in the cluster.
       keep: true
     # Nothing is bound to the built-in view, edit or admin roles.
     global:

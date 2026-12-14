@@ -1,24 +1,13 @@
 # Known-bad domains and addresses, after geo.yaml: a line's dns.question.name, dns.resolved_ip,
 # source.ip and destination.ip looked up in abuse.ch's ThreatFox (the last 48 hours) and URLhaus
 # (hosts serving malware now), and the addresses in Spamhaus's DROP (networks run by criminals),
-# which the aggregator fetches at start and every 6 hours (../../scripts/threatintel.py,
-# ../../aggregator.yaml). A name matches an indicator for it or for any of its parents down to
-# two labels (www.bad.example matches bad.example, not the other way round); an address matches
-# an indicator for it or for a network it's in (/8 to /32, IPv6 /16 to /64: the table holds
-# networks as written by ip_subnet, 192.0.2.0/24).
+# fetched by ../../scripts/threatintel.py. A name matches an indicator for it or for any of its
+# parents down to two labels (www.bad.example matches bad.example, not the other way round); an
+# address matches an indicator for it or for a network it's in (/8 to /32, IPv6 /16 to /64: the
+# table holds networks as written by ip_subnet, 192.0.2.0/24).
 #
 # A match is recorded as Elastic records an indicator match, under threat.enrichments: arrays,
-# an item per match (a line can match more than one), in step with each other:
-#   threat.enrichments.matched.atomic       the indicator that matched (the value, a parent, a network)
-#   threat.enrichments.matched.field        the field the value was in (dns.question.name, ...)
-#   threat.enrichments.matched.type         enrichment (matched as the line came in)
-#   threat.enrichments.indicator.type       domain-name, ipv4-addr, ipv6-addr
-#   threat.enrichments.indicator.provider   ThreatFox, URLhaus, Spamhaus
-#   threat.enrichments.indicator.description  the malware and threat type (Vidar (botnet_cc)),
-#                                             DROP's SBL record and network
-#   threat.enrichments.indicator.confidence   High, Medium, Low, Not Specified
-#   threat.enrichments.indicator.first_seen   when the feed first had it
-#   threat.enrichments.indicator.reference    its page on abuse.ch or Spamhaus
+# an item per match (a line can match more than one), in step with each other.
 # The detections are apps/base/monitoring/vmalert-logs/rules/threat-intel.yml.
 #
 # The path is relative to the working directory, as geo.yaml's: /var/lib/vector for the

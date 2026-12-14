@@ -289,7 +289,7 @@
       "type": "stat",
       "title": "Not via Pi-hole",
       "id": 6,
-      "description": "Queries the router forwarded somewhere other than Pi-hole (192.168.111.100): its fallback when Pi-hole doesn't answer, so unfiltered.",
+      "description": "Queries the router forwarded somewhere other than Pi-hole: its fallback when Pi-hole doesn't answer, so unfiltered.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -474,7 +474,7 @@
       "type": "timeseries",
       "title": "Forwarded to the fallback",
       "id": 9,
-      "description": "Queries the router sent somewhere other than Pi-hole (192.168.111.100), by server: its fallback when Pi-hole doesn't answer, so when Pi-hole was down or slow.",
+      "description": "Queries the router sent somewhere other than Pi-hole, by server: its fallback when Pi-hole doesn't answer, so when Pi-hole was down or slow.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -531,7 +531,7 @@
       "type": "table",
       "title": "Other DNS servers",
       "id": 26,
-      "description": "Where the router sent queries instead of Pi-hole (192.168.111.100): its fallback upstream when Pi-hole doesn't answer, so these queries weren't filtered. Pi-hole being down or slow shows here. A device using its own DNS server directly (not the router) isn't in the router's DNS log.",
+      "description": "Where the router sent queries instead of Pi-hole: its fallback upstream when Pi-hole doesn't answer, so these queries weren't filtered. Pi-hole being down or slow shows here. A device using its own DNS server directly (not the router) isn't in the router's DNS log.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -1610,7 +1610,7 @@
       "type": "table",
       "title": "Countries",
       "id": 29,
-      "description": "Dropped packets from the internet by the source address's country. Where an address is: IP geolocation by DB-IP (https://db-ip.com), CC BY 4.0.",
+      "description": "Dropped packets from the internet by the source address's country.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -1720,7 +1720,7 @@
       "type": "table",
       "title": "Networks",
       "id": 30,
-      "description": "Dropped packets from the internet by the network (autonomous system) the source address belongs to: hosting providers are usually scanners. Where an address is: IP geolocation by DB-IP (https://db-ip.com), CC BY 4.0.",
+      "description": "Dropped packets from the internet by the network (autonomous system) the source address belongs to: hosting providers are usually scanners.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -1834,7 +1834,7 @@
       "type": "table",
       "title": "Internet sources",
       "id": 22,
-      "description": "Public addresses dropped most, with how many ports they tried, their country and network. Where an address is: IP geolocation by DB-IP (https://db-ip.com), CC BY 4.0.",
+      "description": "Public addresses dropped most, with how many ports they tried, their country and network.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -3123,7 +3123,7 @@
       "type": "stat",
       "title": "Known-bad answers",
       "id": 33,
-      "description": "Answers resolving an unlisted name to a listed address (DnsAnswerWithKnownBadIp). abuse.ch's ThreatFox (the last 48 hours) and URLhaus (hosts serving malware now), and Spamhaus's DROP for addresses (networks run by criminals); subdomains of a listed domain and addresses in a listed network match too; matched as the lines came in (vector-aggregator, refreshed every 6 hours).",
+      "description": "Answers resolving an unlisted name to a listed address (DnsAnswerWithKnownBadIp). The lists: see Known-bad lookups.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -3183,7 +3183,7 @@
       "type": "stat",
       "title": "Known-bad addresses seen",
       "id": 34,
-      "description": "Lines with a listed address as source or destination, without the internet's dropped packets (TrafficWithKnownBadIp). abuse.ch's ThreatFox (the last 48 hours) and URLhaus (hosts serving malware now), and Spamhaus's DROP for addresses (networks run by criminals); subdomains of a listed domain and addresses in a listed network match too; matched as the lines came in (vector-aggregator, refreshed every 6 hours).",
+      "description": "Lines with a listed address as source or destination, without the internet's dropped packets (TrafficWithKnownBadIp). The lists: see Known-bad lookups.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -3243,7 +3243,7 @@
       "type": "stat",
       "title": "Dropped from known-bad",
       "id": 35,
-      "description": "Packets from listed addresses on the internet the firewall dropped: expected, no alert. abuse.ch's ThreatFox (the last 48 hours) and URLhaus (hosts serving malware now), and Spamhaus's DROP for addresses (networks run by criminals); subdomains of a listed domain and addresses in a listed network match too; matched as the lines came in (vector-aggregator, refreshed every 6 hours).",
+      "description": "Packets from listed addresses on the internet the firewall dropped: expected, no alert. The lists: see Known-bad lookups.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -3303,7 +3303,7 @@
       "type": "table",
       "title": "Matches",
       "id": 36,
-      "description": "Every line that matched, by what matched and where: the indicator's page on abuse.ch or Spamhaus in Reference. abuse.ch's ThreatFox (the last 48 hours) and URLhaus (hosts serving malware now), and Spamhaus's DROP for addresses (networks run by criminals); subdomains of a listed domain and addresses in a listed network match too; matched as the lines came in (vector-aggregator, refreshed every 6 hours).",
+      "description": "Every line that matched, by what matched and where: the indicator's page on abuse.ch or Spamhaus in Reference. The lists: see Known-bad lookups.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"

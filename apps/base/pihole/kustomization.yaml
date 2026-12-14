@@ -20,7 +20,6 @@ resources:
   - pdb.yaml
   - routes.yaml
 configMapGenerator:
-  # dnscrypt-proxy's config and the sync script, a change rolls the pods (the names get a hash).
   - name: dnscrypt-proxy
     files:
       - config/dnscrypt-proxy/dnscrypt-proxy.toml
