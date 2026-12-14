@@ -19,16 +19,17 @@ spec:
       protocol: TCP
 ---
 # Clients in the cluster use rabbitmq-broker.rabbitmq.svc, clients outside it
-# rabbitmq-broker.hirednoobs.com (Pi-hole's record for the LoadBalancer IP set per cluster, see
-# apps/<cluster>/). Any node serves any queue, so it's all three; kube-vip announces the IP from
-# a node with a ready one. The web UI is rabbitmq.hirednoobs.com (routes.yaml); vmagent scrapes
-# each pod's metrics port itself.
+# rabbitmq-broker.hirednoobs.com (Pi-hole's record for the LoadBalancer IP). Any node serves any
+# queue, so it's all three; kube-vip announces the IP from a node with a ready one. The web UI is
+# rabbitmq.hirednoobs.com (routes.yaml); vmagent scrapes each pod's metrics port itself.
 apiVersion: v1
 kind: Service
 metadata:
   name: rabbitmq-broker
   labels:
     app.kubernetes.io/name: rabbitmq
+  annotations:
+    kube-vip.io/loadbalancerIPs: "192.168.111.103"
 spec:
   type: LoadBalancer
   allocateLoadBalancerNodePorts: false

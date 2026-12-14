@@ -34,5 +34,5 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  path: ./apps/production-core/rabbitmq-topology
+  path: ./apps/base/rabbitmq/topology
   prune: true

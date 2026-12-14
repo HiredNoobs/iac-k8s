@@ -32,15 +32,17 @@ spec:
       targetPort: https
       protocol: TCP
 ---
-# DNS for the LAN, on the LoadBalancer IP set per cluster (kube-vip.io/loadbalancerIPs, see
-# apps/<cluster>/). kube-vip announces it from a node running a ready replica and moves it if
-# that replica fails. Local keeps the client IPs for Pi-hole's per client stats.
+# DNS for the LAN, on the LoadBalancer IP the router hands out. kube-vip announces it from a node
+# running a ready replica and moves it if that replica fails. Local keeps the client IPs for
+# Pi-hole's per client stats.
 apiVersion: v1
 kind: Service
 metadata:
   name: pihole-dns
   labels:
     app.kubernetes.io/name: pihole
+  annotations:
+    kube-vip.io/loadbalancerIPs: "192.168.111.100"
 spec:
   type: LoadBalancer
   allocateLoadBalancerNodePorts: false

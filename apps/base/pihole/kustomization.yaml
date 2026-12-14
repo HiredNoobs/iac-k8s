@@ -2,8 +2,6 @@
 # dnscrypt-proxy (Pi-hole's upstream) and sync-lists. No volume: the block lists are downloaded
 # again when a pod starts and query history doesn't survive a restart. Plain manifests, upstream
 # has no chart.
-#
-# The DNS Service's LoadBalancer IP is per cluster (apps/<cluster>/), base has none.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: pihole
