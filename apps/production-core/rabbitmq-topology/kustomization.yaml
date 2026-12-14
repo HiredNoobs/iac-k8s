@@ -1,5 +1,0 @@
-# RabbitMQ's users and permissions on production-core (the rabbitmq-topology Flux Kustomization).
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - ../../base/rabbitmq/topology
