@@ -4,8 +4,6 @@
 # way they lack that source's fields, so the detections that use them miss them. Lines without a
 # parser of their own aren't errors (tags generic). Also vector-aggregator starting without its
 # geo data.
-#
-# Each group's interval is also the window its queries count over.
 groups:
   - name: vector
     type: vlogs

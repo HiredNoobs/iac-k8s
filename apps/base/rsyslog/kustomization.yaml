@@ -10,7 +10,6 @@ resources:
   - deployment.yaml
   - service.yaml
   - pdb.yaml
-# A change rolls the pods (the name gets a hash).
 configMapGenerator:
   - name: rsyslog-config
     files:

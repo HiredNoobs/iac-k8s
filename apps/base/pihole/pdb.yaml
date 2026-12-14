@@ -1,4 +1,3 @@
-# Node drains (Talos upgrades) take one replica at a time, the other hosts' replicas keep DNS up.
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

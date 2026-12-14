@@ -14,7 +14,7 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   interval: 1h
-  # A values change restarts the agents one node at a time, Helm waits for all of them.
+  # Helm waits for the agents' restarts, one node at a time (rollOutCiliumPods).
   timeout: 15m
   chartRef:
     kind: OCIRepository
@@ -91,12 +91,13 @@ spec:
           memory: 256Mi
 
     # -----------------------------------------------------
+    # DNS proxy and Hubble
+    # -----------------------------------------------------
     # Lean: no Envoy DaemonSet, no Hubble relay or UI. The agents' DNS proxy is on, for toFQDNs
     # egress rules; it brings Envoy, which runs idle inside each agent (no policy has HTTP rules).
     # Hubble prints dropped and audited flows, and the DNS lookups and connections below, to the
     # agents' log, one JSON line each, which Vector parses
     # (apps/base/vector/config/collector/hubble.yaml).
-    # -----------------------------------------------------
     envoy:
       enabled: false
     l7Proxy: true
@@ -120,6 +121,8 @@ spec:
             # egress.hirednoobs.com/learning on their namespace or themselves: each TCP
             # connection's first packet, and UDP. Not their replies (a SYN-ACK has SYN set too) to
             # the kubelet's probes, webhook calls, or the Gateway's and Pi-hole's clients.
+            # Learning pods have an egress policy allowing every connection, with a DNS rule so
+            # their lookups are seen too; Flux has none (clusters/<cluster>/flux-system says why).
             - '{"source_label": ["k8s:io.cilium.k8s.namespace.labels.egress.hirednoobs.com/learning=true",
                 "k8s:egress.hirednoobs.com/learning=true"],
                 "destination_label": ["reserved:world", "reserved:host", "reserved:remote-node", "reserved:kube-apiserver"],
@@ -138,8 +141,9 @@ spec:
             - '{"event_type":[{"type":1}],"drop_reason_desc":["POLICY_DENIED","POLICY_DENY"]}'
 
     # -----------------------------------------------------
-    # Services in place of kube-proxy (eBPF, including masquerading).
+    # Services
     # -----------------------------------------------------
+    # In place of kube-proxy (eBPF, including masquerading).
     kubeProxyReplacement: true
     bpf:
       masquerade: true

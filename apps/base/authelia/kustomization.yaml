@@ -17,7 +17,6 @@ resources:
   - service.yaml
   - httproute.yaml
   - reference-grant.yaml
-# The name gets a hash of the file, so a config change rolls the pod.
 configMapGenerator:
   - name: authelia-config
     files:

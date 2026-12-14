@@ -2,8 +2,6 @@
 # (infrastructure/controllers/cilium/release.yaml), parsed by Vector
 # (apps/base/vector/config/collector/hubble.yaml). In audit mode (policyAuditMode) they're only
 # reported, as event.action audit, and this stays quiet.
-#
-# Each group's interval is also the window its queries count over.
 groups:
   - name: cilium
     type: vlogs

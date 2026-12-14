@@ -1,7 +1,6 @@
 # Redis with Sentinel: three pods, each a Redis (one master, two replicas, replicating over TLS)
 # and a sentinel. The sentinels watch the master and, when two of them agree it's been down for
-# 10 seconds, make a replica the master. Clients ask the sentinels where the master is
-# (redis-sentinel.redis.svc, services.yaml). Each pod's data (the AOF) is on its own Longhorn
+# 10 seconds, make a replica the master. Each pod's data (the AOF) is on its own Longhorn
 # volume that follows it to any node; init.sh (config/) picks each pod's role at start.
 #
 # Pods start one after another (OrderedReady): redis-0 first, so on a full start the others find
@@ -101,7 +100,6 @@ spec:
         - name: redis
           image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
           command: ["redis-server", "/etc/redis-run/redis.conf"]
-          # Talos warns about anything short of the restricted pod security standard.
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -227,7 +225,6 @@ spec:
               mountPath: /etc/redis/secrets
               readOnly: true
       volumes:
-        # redis.conf, sentinel.conf, init.sh and probe.sh.
         - name: config
           configMap:
             name: redis-config

@@ -56,7 +56,6 @@ spec:
               value: /secrets/jwt-secret
             - name: AUTHELIA_SESSION_SECRET_FILE
               value: /secrets/session-secret
-            # Encrypts the 2FA registrations in the database, they can't be read without it.
             - name: AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE
               value: /secrets/storage-encryption-key
             - name: AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD_FILE
@@ -151,8 +150,6 @@ spec:
             items:
               - key: ca.crt
                 path: internal-ca.crt
-  # Moved from stack-authelia by re-attaching its volume: the PVC data-authelia-0 was created by
-  # hand before the first sync, bound to the old PV.
   volumeClaimTemplates:
     - metadata:
         name: data

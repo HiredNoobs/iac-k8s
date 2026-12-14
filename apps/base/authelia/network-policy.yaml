@@ -9,7 +9,6 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        # The Gateway's Envoy.
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: envoy-gateway
@@ -19,7 +18,6 @@ spec:
       ports:
         - port: https
     - from:
-        # vmagent, scraping metrics.
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
@@ -29,9 +27,7 @@ spec:
       ports:
         - port: http-metrics
 ---
-# Learning what Authelia connects to: every connection is allowed, and its DNS goes through the
-# Cilium agents' proxy, so Hubble records each name it looks up (exported to VictoriaLogs,
-# infrastructure/controllers/cilium/release.yaml).
+# Egress learning (infrastructure/controllers/cilium/release.yaml).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

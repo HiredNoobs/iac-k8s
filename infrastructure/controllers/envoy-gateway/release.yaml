@@ -5,7 +5,7 @@
 # Bump the chart (repository.yaml) and the image together, the image is the chart's appVersion
 # pinned by its digest (the multi-arch index). The Envoy proxy image isn't set, the controller's
 # built-in default is already pinned by digest. The CRDs (Envoy Gateway's and the Gateway API's,
-# experimental channel) come with the chart, add their schemas to lint.yml.
+# experimental channel) come with the chart.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

@@ -3,22 +3,8 @@ transforms:
   # policy has DNS rules, and the connections out of the pod network of pods whose egress is being
   # learned (the export in infrastructure/controllers/cilium/release.yaml), one JSON line each in
   # the agent's log, {"flow": {...}, "node_name", "time"}, as hubble.flow. The agent's own lines
-  # are generic's.
-  #   event.action    the verdict, lower case (dropped, audit, forwarded), and event.type denied
-  #                   for a drop, protocol rather than connection for a DNS lookup
-  #   event.reason    why Cilium dropped it (POLICY_DENIED, UNSUPPORTED_L3_PROTOCOL, ...)
-  #   rule.name       the policy whose deny rule dropped it (POLICY_DENY)
-  #   source.*, destination.*, network.type, network.transport  the addresses, ports and protocol
-  #   dns.*           a lookup: dns.type (query, answer), dns.question.name and .type, and an
-  #                   answer's dns.response_code and dns.resolved_ip; event.duration its latency
-  #   Source.*, Destination.*  each side as Kubernetes knows it: Namespace (from the pod's labels
-  #                   when Hubble doesn't name it), Pod, Workload.Kind and .Name, Cilium's
-  #                   Identity, and for a side that isn't a pod Entities (Cilium's reserved
-  #                   identities: world, host, remote-node, kube-apiserver, ...)
-  #   Flow.*          the rest of the flow under Hubble's own names: traffic_direction (the
-  #                   datapath's, not the pod's: a pod's own outgoing packets can be INGRESS),
-  #                   is_reply, file (where in the datapath a drop happened), l4's TCP flags and
-  #                   ICMP type, and anything else a flow carries
+  # are generic's. Flow.traffic_direction is the datapath's, not the pod's: a pod's own outgoing
+  # packets can be INGRESS.
   # Not kept: what every line repeats (the node's labels, each side's other labels, the cluster's
   # name, Hubble's version), the MAC addresses, and the duplicate time and node.
   hubble:

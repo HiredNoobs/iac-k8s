@@ -1,7 +1,6 @@
 # One replica, no PDB: a short outage (updates, node drains) doesn't matter for a dashboard.
 # Requests for any host but homepage.hirednoobs.com are refused (HOMEPAGE_ALLOWED_HOSTS),
-# localhost is always allowed (the probes). Reloader restarts it when the credentials change,
-# a config change renames the ConfigMap (kustomization.yaml).
+# localhost is always allowed (the probes). Reloader restarts it when the credentials change.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -36,7 +35,6 @@ spec:
       containers:
         - name: homepage
           image: gethomepage/homepage:v2.8.0@sha256:019d8f063a7299e7c1c51ee4a70b692291809af3244894fbec2c2ac7d1f71b18
-          # Talos warns about anything short of the restricted pod security standard.
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

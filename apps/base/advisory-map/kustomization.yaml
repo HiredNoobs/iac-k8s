@@ -18,7 +18,6 @@ resources:
   - service.yaml
   - httproute.yaml
   - security-policy.yaml
-# The name gets a hash of the file, so a mapping change rolls the pod.
 configMapGenerator:
   - name: advisory-map-mapping
     files:

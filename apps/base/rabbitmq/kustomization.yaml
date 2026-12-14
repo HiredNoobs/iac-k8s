@@ -20,7 +20,6 @@ resources:
   # client). The users and permissions themselves are topology/, applied after these exist.
   - operator-connection.yaml
   - users/contentbot.yaml
-# A change rolls the pod (the name gets a hash).
 configMapGenerator:
   - name: rabbitmq-config
     files:

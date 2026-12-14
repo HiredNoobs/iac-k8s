@@ -1,4 +1,3 @@
-# Reads events, and nothing else.
 apiVersion: v1
 kind: ServiceAccount
 metadata:

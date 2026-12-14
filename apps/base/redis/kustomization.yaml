@@ -12,7 +12,6 @@ resources:
   - external-secret.yaml
   - statefulset.yaml
   - services.yaml
-# A change rolls the pod (the name gets a hash).
 configMapGenerator:
   - name: redis-config
     files:

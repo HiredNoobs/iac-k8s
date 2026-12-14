@@ -100,7 +100,6 @@ spec:
             - name: passwords
               secret:
                 secretName: lldap-bootstrap
-            # Only the CA.
             - name: tls
               secret:
                 secretName: lldap-tls

@@ -1,4 +1,3 @@
-# Only the Gateway's Envoy reaches Homepage, every other connection to its pods is dropped.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -8,7 +7,6 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        # The Gateway's Envoy.
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: envoy-gateway
@@ -18,9 +16,7 @@ spec:
       ports:
         - port: http
 ---
-# Learning what Homepage connects to: every connection is allowed, and its DNS goes through the
-# Cilium agents' proxy, so Hubble records each name it looks up (exported to VictoriaLogs,
-# infrastructure/controllers/cilium/release.yaml).
+# Egress learning (infrastructure/controllers/cilium/release.yaml).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

@@ -11,8 +11,6 @@
 # log.level warning.
 #
 # A change to the declared users or groups in git logs the same lines on its first run.
-#
-# Each group's interval is also the window its queries count over.
 groups:
   - name: lldap
     type: vlogs

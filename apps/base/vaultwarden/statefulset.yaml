@@ -80,8 +80,6 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-  # Moved from stack-vaultwarden by re-attaching its volume: the PVC data-vaultwarden-0 was
-  # created by hand before the first sync, bound to the old PV.
   volumeClaimTemplates:
     - metadata:
         name: data

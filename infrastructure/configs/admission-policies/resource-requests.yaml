@@ -35,5 +35,4 @@ metadata:
   name: resource-requests
 spec:
   policyName: resource-requests
-  # Recorded in the audit log and returned as a warning, nothing is refused.
   validationActions: [Audit, Warn]

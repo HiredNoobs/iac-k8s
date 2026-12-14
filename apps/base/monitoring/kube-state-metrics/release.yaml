@@ -3,8 +3,8 @@
 # (vmalert/rules/kubernetes.yml). Upstream's chart.
 #
 # Also Flux's resources, through its custom resource support: gotk_resource_info, one series per
-# Kustomization, HelmRelease and source with its ready and suspended state (Flux's own metrics no
-# longer have it; this is Flux's documented replacement, flux2-monitoring-example).
+# Kustomization, HelmRelease and source with its ready and suspended state (Flux's own metrics
+# don't have it; this is how Flux documents getting it, flux2-monitoring-example).
 #
 # The image is the chart's appVersion pinned by its digest (the multi-arch index), set by
 # update-pins.sh when the chart's version changes.
@@ -26,8 +26,6 @@ spec:
       # update-pins: image=registry.k8s.io/kube-state-metrics/kube-state-metrics
       tag: v2.20.0
       sha: sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b
-    # Its egress is being learned: Hubble exports its connections out of the cluster
-    # (infrastructure/controllers/cilium/release.yaml).
     podLabels:
       egress.hirednoobs.com/learning: "true"
     resources:

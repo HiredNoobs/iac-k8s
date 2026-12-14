@@ -5,8 +5,6 @@
 #
 # Vaultwarden logs the same line for a wrong password and for an account that doesn't exist, and
 # nothing for a successful login or a failed unlock (a locked client checks the password itself).
-#
-# Each group's interval is also the window its queries count over.
 groups:
   - name: vaultwarden
     type: vlogs

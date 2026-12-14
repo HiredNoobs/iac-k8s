@@ -1,17 +1,8 @@
-# vector-aggregator: what other machines send (config/aggregator/), so the collectors
-# (daemonset.yaml) only read their own node. The LAN's syslog from rsyslog (apps/base/rsyslog),
-# with the Proxmox hosts' journals in it, and the prx-999 VMs' journals from the Gateway
-# (journald-route.yaml), both through service.yaml; and Envoy's access log, parsed by the
-# collectors, for its clients' geo data and threat intel (config/aggregator/collectors.yaml). One
-# pod: while it's down rsyslog queues (10000 messages, in memory), the VMs' Vector and the
-# collectors buffer on disk.
+# vector-aggregator, what other machines send (docs/logging.md). One pod: while it's down rsyslog
+# queues (10000 messages, in memory), the VMs' Vector and the collectors buffer on disk.
 #
-# Its own volume holds the disk buffer for VictoriaLogs, the geo data (config/aggregator/geo.yaml:
-# DB-IP's City and ASN Lite, scripts/geodata.sh) and the threat intel (config/aggregator/
-# threat-intel.yaml: abuse.ch's ThreatFox and URLhaus, Spamhaus's DROP, scripts/threatintel.py),
-# both fetched by init containers each start and by the refresh container every 6 hours after that;
-# Vector (--watch-config) reloads the tables when their files change, without restarting. Recreate:
-# the volume attaches to one node at a time. If its node goes down, Longhorn's
+# Its own volume holds the disk buffer for VictoriaLogs, the geo data and the threat intel.
+# Recreate: the volume attaches to one node at a time. If its node goes down, Longhorn's
 # nodeDownPodDeletionPolicy lets the new pod start elsewhere (infrastructure/controllers/longhorn).
 #
 # app.kubernetes.io/name vector like the collectors, so vmagent scrapes it as job vector and the
@@ -137,11 +128,6 @@ spec:
           # geo.yaml's and threat-intel.yaml's paths are relative to it (geo/city.mmdb, threat/).
           workingDir: /var/lib/vector
           env:
-            # The node it runs on, for a pipeline error's host (config/common/pipeline.yaml).
-            - name: NODE_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: spec.nodeName
             - name: NODE_DOMAIN
               value: hirednoobs.com
           ports:

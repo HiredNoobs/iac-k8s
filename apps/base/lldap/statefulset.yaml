@@ -70,13 +70,11 @@ spec:
               value: /tls/tls.key
             - name: LLDAP_JWT_SECRET_FILE
               value: /secrets/jwt-secret
-            # Changing it after the first start stops every existing password from working.
             - name: LLDAP_KEY_SEED
               valueFrom:
                 secretKeyRef:
                   name: lldap
                   key: LLDAP_KEY_SEED
-            # Only used when the admin account is first created.
             - name: LLDAP_LDAP_USER_PASS_FILE
               value: /secrets/admin-password
           ports:
@@ -174,8 +172,6 @@ spec:
           secret:
             secretName: lldap-tls
             defaultMode: 0440
-  # Moved from stack-lldap by re-attaching its volume: the PVC data-lldap-0 was created by hand
-  # before the first sync, bound to the old PV.
   volumeClaimTemplates:
     - metadata:
         name: data

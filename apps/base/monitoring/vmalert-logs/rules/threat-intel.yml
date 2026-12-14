@@ -7,7 +7,7 @@
 # reloading them in place.
 #
 # The matches are arrays (one item per match): the labels drop their brackets and quotes
-# ("ThreatFox, URLhaus"). Each group's interval is also the window its queries count over.
+# ("ThreatFox, URLhaus").
 groups:
   - name: threat-intel
     type: vlogs

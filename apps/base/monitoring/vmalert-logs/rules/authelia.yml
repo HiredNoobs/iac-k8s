@@ -7,8 +7,6 @@
 # Regulation (Authelia's defaults: 3 failed first factors in 2 minutes ban the user for 5) doesn't
 # log the ban itself, only the attempts made during it ("... and they are banned until ..."), and
 # never bans usernames that don't exist.
-#
-# Each group's interval is also the window its queries count over.
 groups:
   - name: authelia
     type: vlogs
