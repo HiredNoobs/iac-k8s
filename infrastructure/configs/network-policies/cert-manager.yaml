@@ -21,8 +21,9 @@ spec:
             - port: http-metrics
               protocol: TCP
 ---
-# Every component: the API. The controller: Let's Encrypt (both issuers' servers, cluster-issuer),
-# Cloudflare's API for the DNS-01 records, and DoH to 1.1.1.1 to see them (release.yaml).
+# Every component: the API. The controller: Let's Encrypt (both issuers' servers,
+# infrastructure/configs/cluster-issuer), Cloudflare's API for the DNS-01 records, and DoH to
+# 1.1.1.1 to see them (infrastructure/controllers/cert-manager/release.yaml).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
