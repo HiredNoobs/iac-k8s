@@ -27,7 +27,9 @@ spec:
       ports:
         - port: web
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# VictoriaMetrics, the feeds (kustomization.yaml) and the release sources in config/mapping.toml,
+# with the hosts the registries send it on to: docker.io's token host, and registry.k8s.io's
+# redirect to a regional Artifact Registry.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -35,6 +37,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -46,5 +49,30 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    - toEntities:
-        - all
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: victoriametrics
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
+    - toFQDNs:
+        # Feeds.
+        - matchName: security-tracker.debian.org
+        - matchName: github.com
+        - matchName: osv-vulnerabilities.storage.googleapis.com
+        - matchName: www.cisa.gov
+        - matchName: cwe.mitre.org
+        # Release sources.
+        - matchName: codeberg.org
+        - matchName: registry-1.docker.io
+        - matchName: auth.docker.io
+        - matchName: ghcr.io
+        - matchName: quay.io
+        - matchName: registry.k8s.io
+        - matchPattern: "*-docker.pkg.dev"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
