@@ -26,7 +26,6 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: vmalert-logs
-        egress.hirednoobs.com/learning: "true"
     spec:
       automountServiceAccountToken: false
       securityContext:
