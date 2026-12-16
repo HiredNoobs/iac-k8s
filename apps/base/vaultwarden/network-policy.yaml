@@ -16,7 +16,8 @@ spec:
       ports:
         - port: http
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# DNS only: Vaultwarden's icon downloads are off (statefulset.yaml) and it has no push or mail
+# settings.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -24,6 +25,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -35,5 +37,3 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    - toEntities:
-        - all
