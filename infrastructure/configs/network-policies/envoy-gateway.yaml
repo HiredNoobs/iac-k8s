@@ -35,25 +35,89 @@ spec:
             - port: "19001"
               protocol: TCP
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# Every pod: DNS. The controller and certgen: the API. The Gateway's Envoy: the controller's xDS
+# (18000), its backends' pods (any pod in the namespaces Envoy Gateway watches, the same list,
+# .forgejo/scripts/namespace-lists.py; their ingress policies choose the ports), and the Backends
+# on the LAN (infrastructure/configs/gateway/routes), which its pods' network.hirednoobs.com/lan
+# label keeps out of lan-deny.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: egress
   namespace: envoy-gateway
-spec:
-  endpointSelector: {}
-  egress:
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
-            k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: ANY
-          rules:
-            dns:
-              - matchPattern: "*"
-    - toEntities:
-        - all
+specs:
+  - endpointSelector: {}
+    egress:
+      # DNS through the agents' proxy, so Hubble records each lookup.
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: kube-system
+              k8s-app: kube-dns
+        toPorts:
+          - ports:
+              - port: "53"
+                protocol: ANY
+            rules:
+              dns:
+                - matchPattern: "*"
+  - endpointSelector:
+      matchExpressions:
+        - key: gateway.envoyproxy.io/owning-gateway-name
+          operator: DoesNotExist
+    egress:
+      - toEntities:
+          - kube-apiserver
+        toPorts:
+          - ports:
+              - port: "6443"
+                protocol: TCP
+  - endpointSelector:
+      matchLabels:
+        gateway.envoyproxy.io/owning-gateway-name: public
+    egress:
+      - toEndpoints:
+          - matchExpressions:
+              - key: gateway.envoyproxy.io/owning-gateway-name
+                operator: DoesNotExist
+        toPorts:
+          - ports:
+              - port: "18000"
+                protocol: TCP
+      - toEndpoints:
+          - matchExpressions:
+              - key: k8s:io.kubernetes.pod.namespace
+                operator: In
+                values: [advisory-map, authelia, gateway, homepage, lldap, mealie, monitoring, pihole, rabbitmq, vaultwarden, vector]
+      - toCIDR:
+          - 192.168.111.2/32
+          - 192.168.111.3/32
+          - 192.168.111.4/32
+          - 192.168.111.9/32
+        toPorts:
+          - ports:
+              - port: "8006"
+                protocol: TCP
+      - toCIDR:
+          - 192.168.111.6/32
+        toPorts:
+          - ports:
+              - port: "5055"
+                protocol: TCP
+              - port: "6767"
+                protocol: TCP
+              - port: "6868"
+                protocol: TCP
+              - port: "7878"
+                protocol: TCP
+              - port: "8080"
+                protocol: TCP
+              - port: "8096"
+                protocol: TCP
+              - port: "8686"
+                protocol: TCP
+              - port: "8989"
+                protocol: TCP
+              - port: "9696"
+                protocol: TCP
+              - port: "9999"
+                protocol: TCP

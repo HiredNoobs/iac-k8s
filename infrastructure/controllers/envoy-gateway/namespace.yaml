@@ -5,4 +5,3 @@ metadata:
   name: envoy-gateway
   labels:
     pod-security.kubernetes.io/enforce: restricted
-    egress.hirednoobs.com/learning: "true"

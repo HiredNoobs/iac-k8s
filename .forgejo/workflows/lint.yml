@@ -237,7 +237,8 @@ jobs:
             echo "::endgroup::"
           done
 
-      # Reloader's and Envoy Gateway's namespace lists are the namespaces with something for them.
+      # Reloader's and Envoy Gateway's namespace lists, and Envoy's egress policy's, are the
+      # namespaces with something for them.
       - name: Namespace lists
         run: python3 .forgejo/scripts/namespace-lists.py /tmp/builds/*.yaml
 
