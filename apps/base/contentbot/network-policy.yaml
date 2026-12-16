@@ -1,5 +1,4 @@
-# Nothing connects to contentbot (it only connects out: CyTube, Redis, RabbitMQ), so every
-# connection to its pods is dropped.
+# Nothing connects to contentbot, so every connection to its pods is dropped.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -8,24 +7,61 @@ spec:
   podSelector: {}
   policyTypes: [Ingress]
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# Both components: Redis through Sentinel, RabbitMQ and YouTube. The chatbot also joins CyTube,
+# whose socket server (zip.cytu.be) is whichever one cytu.be's socketconfig hands out.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: egress
-spec:
-  endpointSelector: {}
-  egress:
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
-            k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: ANY
-          rules:
-            dns:
-              - matchPattern: "*"
-    - toEntities:
-        - all
+specs:
+  - endpointSelector: {}
+    egress:
+      # DNS through the agents' proxy, so Hubble records each lookup.
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: kube-system
+              k8s-app: kube-dns
+        toPorts:
+          - ports:
+              - port: "53"
+                protocol: ANY
+            rules:
+              dns:
+                - matchPattern: "*"
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: redis
+              app.kubernetes.io/name: redis
+        toPorts:
+          - ports:
+              - port: "6379"
+                protocol: TCP
+              - port: "26379"
+                protocol: TCP
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: rabbitmq
+              app.kubernetes.io/name: rabbitmq
+        toPorts:
+          - ports:
+              - port: "5671"
+                protocol: TCP
+      - toFQDNs:
+          - matchName: www.youtube.com
+        toPorts:
+          - ports:
+              - port: "443"
+                protocol: TCP
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/component: chatbot
+    egress:
+      - toFQDNs:
+          - matchName: cytu.be
+          - matchPattern: "*.cytu.be"
+        toPorts:
+          - ports:
+              - port: "443"
+                protocol: TCP
+              - port: "8443"
+                protocol: TCP

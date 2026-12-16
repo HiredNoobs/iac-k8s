@@ -16,7 +16,8 @@ spec:
       ports:
         - port: http
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# The widgets' upstreams (config/services.yaml): the Pi-hole pods, VictoriaMetrics, Proxmox and
+# the NAS. The LAN ones also need the pods' network.hirednoobs.com/lan label (lan-deny).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -24,6 +25,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -35,5 +37,39 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    - toEntities:
-        - all
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: pihole
+            app.kubernetes.io/name: pihole
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: victoriametrics
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
+    - toCIDR:
+        - 192.168.111.2/32
+      toPorts:
+        - ports:
+            - port: "8006"
+              protocol: TCP
+    - toCIDR:
+        - 192.168.111.6/32
+      toPorts:
+        - ports:
+            - port: "6767"
+              protocol: TCP
+            - port: "7878"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "8686"
+              protocol: TCP
+            - port: "8989"
+              protocol: TCP
