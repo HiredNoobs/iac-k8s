@@ -18,7 +18,7 @@ spec:
       ports:
         - port: 8765
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# DNS only: Falco gets pod names from containerd's socket, not the API, and falcoctl is off.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -26,6 +26,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -37,5 +38,3 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    - toEntities:
-        - all
