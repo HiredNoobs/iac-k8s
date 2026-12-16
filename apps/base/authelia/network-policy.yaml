@@ -27,7 +27,8 @@ spec:
       ports:
         - port: http-metrics
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# LLDAP over LDAPS and nothing else: storage and the notifier are local files, the NTP startup
+# check is off (config/configuration.yml).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -35,6 +36,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -46,5 +48,11 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    - toEntities:
-        - all
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: lldap
+            app.kubernetes.io/name: lldap
+      toPorts:
+        - ports:
+            - port: "6360"
+              protocol: TCP
