@@ -16,13 +16,6 @@ resources:
   - standalone-install.yaml
 patches:
   - patch: |
-      apiVersion: v1
-      kind: Namespace
-      metadata:
-        name: kubelet-serving-cert-approver
-        labels:
-          egress.hirednoobs.com/learning: "true"
-  - patch: |
       apiVersion: apps/v1
       kind: Deployment
       metadata:

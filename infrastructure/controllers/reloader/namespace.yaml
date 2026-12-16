@@ -4,4 +4,3 @@ metadata:
   name: reloader
   labels:
     pod-security.kubernetes.io/enforce: restricted
-    egress.hirednoobs.com/learning: "true"

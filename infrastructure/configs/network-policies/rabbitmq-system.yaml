@@ -12,7 +12,8 @@ spec:
         - kube-apiserver
         - remote-node
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# The API, and RabbitMQ's management API (apps/base/rabbitmq/operator-connection.yaml), where it
+# applies the topology.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -21,6 +22,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -33,4 +35,16 @@ spec:
             dns:
               - matchPattern: "*"
     - toEntities:
-        - all
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: rabbitmq
+            app.kubernetes.io/name: rabbitmq
+      toPorts:
+        - ports:
+            - port: "15671"
+              protocol: TCP
