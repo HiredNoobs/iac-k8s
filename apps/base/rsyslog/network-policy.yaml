@@ -14,7 +14,7 @@ spec:
         - port: syslog-tcp
           protocol: TCP
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# Vector's aggregator only (config/rsyslog.conf).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -22,6 +22,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -33,5 +34,11 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    - toEntities:
-        - all
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: vector
+            app.kubernetes.io/component: aggregator
+      toPorts:
+        - ports:
+            - port: "5514"
+              protocol: TCP
