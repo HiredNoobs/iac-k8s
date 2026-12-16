@@ -87,7 +87,18 @@ specs:
           - matchExpressions:
               - key: k8s:io.kubernetes.pod.namespace
                 operator: In
-                values: [advisory-map, authelia, gateway, homepage, lldap, mealie, monitoring, pihole, rabbitmq, vaultwarden, vector]
+                values:
+                  - advisory-map
+                  - authelia
+                  - gateway
+                  - homepage
+                  - lldap
+                  - mealie
+                  - monitoring
+                  - pihole
+                  - rabbitmq
+                  - vaultwarden
+                  - vector
       - toCIDR:
           - 192.168.111.2/32
           - 192.168.111.3/32

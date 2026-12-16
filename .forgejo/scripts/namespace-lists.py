@@ -53,6 +53,11 @@ def release_values(docs: list[dict], name: str) -> dict:
     return next(d for d in docs if d["kind"] == "HelmRelease" and d["metadata"]["name"] == name)["spec"]["values"]
 
 
+def envoy_gateway_watch(docs: list[dict]) -> list[str]:
+    kubernetes = release_values(docs, "envoy-gateway")["config"]["envoyGateway"]["provider"]["kubernetes"]
+    return kubernetes["watch"]["namespaces"]
+
+
 def envoy_egress(docs: list[dict]) -> list[str]:
     """The namespaces in the egress policy's namespace selector (matchExpressions, In)."""
     policy = next(
@@ -72,10 +77,7 @@ def envoy_egress(docs: list[dict]) -> list[str]:
 # Each list: where it is, and which objects need their namespace in it.
 LISTS = {
     "Reloader": (lambda docs: release_values(docs, "reloader")["reloader"]["namespaces"], for_reloader),
-    "Envoy Gateway": (
-        lambda docs: release_values(docs, "envoy-gateway")["config"]["envoyGateway"]["provider"]["kubernetes"]["watch"]["namespaces"],
-        for_envoy_gateway,
-    ),
+    "Envoy Gateway": (envoy_gateway_watch, for_envoy_gateway),
     "Envoy's egress policy": (envoy_egress, for_envoy_gateway),
 }
 
