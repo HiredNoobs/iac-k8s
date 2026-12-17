@@ -19,7 +19,6 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: alertmanager
-        egress.hirednoobs.com/learning: "true"
     spec:
       automountServiceAccountToken: false
       # nobody, the image's user (by number, runAsNonRoot can't check a name).
