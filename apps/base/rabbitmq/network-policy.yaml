@@ -17,7 +17,7 @@ spec:
         - port: management
         - port: prometheus
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# Its own pods only (clustering).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -25,6 +25,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -36,5 +37,5 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    - toEntities:
-        - all
+    - toEndpoints:
+        - {}
