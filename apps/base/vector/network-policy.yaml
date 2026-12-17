@@ -56,26 +56,62 @@ spec:
       ports:
         - port: journald
 ---
-# Learning what Vector connects to: every connection is allowed, and its DNS goes through the
-# Cilium agents' proxy, so Hubble records each name it looks up (exported to VictoriaLogs,
-# infrastructure/controllers/cilium/release.yaml).
+# Both: VictoriaLogs. The collectors: the API (pod metadata) and the aggregator. The aggregator:
+# its geodata (scripts/geodata.sh) and threat-intel (scripts/threatintel.py) downloads.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: egress
-spec:
-  endpointSelector: {}
-  egress:
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
-            k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: ANY
-          rules:
-            dns:
-              - matchPattern: "*"
-    - toEntities:
-        - all
+specs:
+  - endpointSelector: {}
+    egress:
+      # DNS through the agents' proxy, so Hubble records each lookup.
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: kube-system
+              k8s-app: kube-dns
+        toPorts:
+          - ports:
+              - port: "53"
+                protocol: ANY
+            rules:
+              dns:
+                - matchPattern: "*"
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: monitoring
+              app.kubernetes.io/name: victorialogs
+        toPorts:
+          - ports:
+              - port: "9428"
+                protocol: TCP
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/component: collector
+    egress:
+      - toEntities:
+          - kube-apiserver
+        toPorts:
+          - ports:
+              - port: "6443"
+                protocol: TCP
+      - toEndpoints:
+          - matchLabels:
+              app.kubernetes.io/component: aggregator
+        toPorts:
+          - ports:
+              - port: "6000"
+                protocol: TCP
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/component: aggregator
+    egress:
+      - toFQDNs:
+          - matchName: download.db-ip.com
+          - matchName: threatfox-api.abuse.ch
+          - matchName: urlhaus-api.abuse.ch
+          - matchName: www.spamhaus.org
+        toPorts:
+          - ports:
+              - port: "443"
+                protocol: TCP
