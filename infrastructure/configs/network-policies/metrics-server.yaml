@@ -12,7 +12,8 @@ spec:
         - kube-apiserver
         - remote-node
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# The API, and every node's kubelet for its metrics (the pods' network.hirednoobs.com/nodes label
+# keeps node-deny off them).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -21,6 +22,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -33,4 +35,15 @@ spec:
             dns:
               - matchPattern: "*"
     - toEntities:
-        - all
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP

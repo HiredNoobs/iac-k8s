@@ -37,7 +37,6 @@ patches:
         name: rabbitmq-system
         labels:
           pod-security.kubernetes.io/enforce: restricted
-          egress.hirednoobs.com/learning: "true"
   # Never pruned: deleting the CRDs deletes every User, Permission, ... and the operator deletes
   # those from RabbitMQ.
   - target:
