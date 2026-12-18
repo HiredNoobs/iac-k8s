@@ -53,20 +53,18 @@
   - Grafana:
       href: https://grafana.hirednoobs.com
       icon: grafana
-      # Grafana's own stats (scraped by vmagent) and firing alerts from vmalert's ALERTS series, in
-      # one widget so they share a row. The grafana widget's alert count would always include the
-      # healthchecks.io heartbeat (Watchdog).
+      # Two of the Grafana overview's tiles, from VictoriaMetrics: Sites down (failing blackbox
+      # checks) and Firing alerts (vmalert's ALERTS series, info alerts left out). Not the grafana
+      # widget: its alert count always includes the healthchecks.io heartbeat (Watchdog).
       widget:
         type: prometheusmetric
         url: https://victoriametrics.monitoring.svc.cluster.local:8428
         refreshInterval: 60000
         metrics:
-          - label: DASHBOARDS
-            query: max(grafana_stat_totals_dashboard)
-          - label: DATASOURCES
-            query: sum(grafana_stat_totals_datasource)
+          - label: SITES DOWN
+            query: count(probe_success{module=~"https.*"} == 0) or vector(0)
           - label: ALERTS TRIGGERED
-            query: count(ALERTS{alertstate="firing", alertname!="Watchdog"}) or vector(0)
+            query: count(ALERTS{alertstate="firing", alertname!="Watchdog", severity!="info"}) or vector(0)
   - VictoriaLogs:
       href: https://victorialogs.hirednoobs.com
       icon: victorialogs
