@@ -107,21 +107,22 @@ spec:
       ports:
         - port: https
 ---
-# One rule set per component. vmagent and blackbox-exporter aren't selected, so their egress stays
-# open. Ports in the namespace: Alertmanager 9093, VictoriaMetrics 8428, VictoriaLogs 9428,
-# vmagent's remote write 8429. Grafana's login goes to Authelia through the Gateway (Envoy's pods);
-# its init container installs the pinned plugins from grafana.com (downloads from
-# storage.googleapis.com). Alertmanager notifies ntfy.sh and healthchecks.io (hc-ping.com).
+# One rule set per component. Ports in the namespace: Alertmanager 9093, VictoriaMetrics 8428,
+# VictoriaLogs 9428, vmagent's remote write 8429. Grafana's login goes to Authelia through the
+# Gateway (Envoy's pods); its init container installs the pinned plugins from grafana.com
+# (downloads from storage.googleapis.com). Alertmanager notifies ntfy.sh and healthchecks.io
+# (hc-ping.com).
+#
+# vmagent's targets are in vmagent/config/vmagent.yml. The pods it scrapes are found through the
+# API (prometheus.io/scrape, set by some charts too), so it reaches every namespace's pods on any
+# port: each namespace's ingress policy limits it to the metrics port. blackbox-exporter probes as
+# a client does: names through the Gateway reach Envoy's pods, a LoadBalancer IP its own pods.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: egress
 specs:
-  - endpointSelector:
-      matchExpressions:
-        - key: app.kubernetes.io/name
-          operator: In
-          values: [alertmanager, grafana, kube-state-metrics, victorialogs, victoriametrics, vmalert, vmalert-logs]
+  - endpointSelector: {}
     egress:
       # DNS through the agents' proxy, so Hubble records each lookup.
       - toEndpoints:
@@ -252,4 +253,118 @@ specs:
         toPorts:
           - ports:
               - port: "9093"
+                protocol: TCP
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/name: vmagent
+    egress:
+      # The pods it scrapes. kube-system has no ingress policy to limit it there: CoreDNS's metrics
+      # only.
+      - toEndpoints:
+          - matchExpressions:
+              - key: k8s:io.kubernetes.pod.namespace
+                operator: Exists
+              - key: k8s:io.kubernetes.pod.namespace
+                operator: NotIn
+                values: [kube-system]
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: kube-system
+              k8s-app: kube-dns
+        toPorts:
+          - ports:
+              - port: "9153"
+                protocol: TCP
+      # Discovery, and the API servers' metrics.
+      - toEntities:
+          - kube-apiserver
+        toPorts:
+          - ports:
+              - port: "6443"
+                protocol: TCP
+      # node-exporter (on the host's network), the kubelets, etcd's metrics port.
+      - toEntities:
+          - host
+          - remote-node
+        toPorts:
+          - ports:
+              - port: "9100"
+                protocol: TCP
+              - port: "10250"
+                protocol: TCP
+              - port: "2381"
+                protocol: TCP
+      # node_exporter on the Proxmox hosts and the Debian VMs.
+      - toCIDR:
+          - 192.168.111.2/32
+          - 192.168.111.3/32
+          - 192.168.111.4/32
+          - 192.168.111.9/32
+          - 192.168.111.200/32
+          - 192.168.111.201/32
+          - 192.168.111.202/32
+          - 192.168.111.254/32
+        toPorts:
+          - ports:
+              - port: "9100"
+                protocol: TCP
+      # doco-cd on the NAS.
+      - toCIDR:
+          - 192.168.111.6/32
+        toPorts:
+          - ports:
+              - port: "9120"
+                protocol: TCP
+      # Vault's metrics.
+      - toFQDNs:
+          - matchName: vault.hirednoobs.com
+        toPorts:
+          - ports:
+              - port: "443"
+                protocol: TCP
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/name: prometheus-blackbox-exporter
+    egress:
+      # The sites through the Gateway.
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: envoy-gateway
+              gateway.envoyproxy.io/owning-gateway-name: public
+        toPorts:
+          - ports:
+              - port: "10443"
+                protocol: TCP
+      # The LoadBalancer IPs: Pi-hole's, rsyslog's and RabbitMQ's.
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: pihole
+              app.kubernetes.io/name: pihole
+        toPorts:
+          - ports:
+              - port: "53"
+                protocol: UDP
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: rsyslog
+              app.kubernetes.io/name: rsyslog
+        toPorts:
+          - ports:
+              - port: "514"
+                protocol: TCP
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: rabbitmq
+              app.kubernetes.io/name: rabbitmq
+        toPorts:
+          - ports:
+              - port: "15692"
+                protocol: TCP
+      # prx-999, not through the Gateway.
+      - toFQDNs:
+          - matchName: git.hirednoobs.com
+          - matchName: vault.hirednoobs.com
+        toPorts:
+          - ports:
+              - port: "443"
                 protocol: TCP
