@@ -1,6 +1,7 @@
 # RabbitMQ (apps/base/rabbitmq), from each node's rabbitmq_prometheus endpoint (vmagent's pods
-# job, job rabbitmq): the cluster missing a node (its quorum queues then have no spare), and the
-# alarms that block publishers. A node whose metrics can't be scraped at all is TargetDown's.
+# job, job rabbitmq): the cluster missing a node (its quorum queues then have no spare), the
+# alarms that block publishers, and messages left unconsumed. A node whose metrics can't be
+# scraped at all is TargetDown's.
 groups:
   - name: RabbitMQ
     interval: 60s
@@ -44,3 +45,14 @@ groups:
         annotations:
           summary: RabbitMQ blocks publishers, {{ $labels.pod }} is low on disk
           description: "{{ $labels.pod }}'s volume has less free space than its disk_free_limit: RabbitMQ blocks every publishing connection in the cluster. Grow the volume (Longhorn) or find what fills it."
+
+      # Messages waiting for a consumer: contentbot's workers not taking them (stuck, crashing or
+      # not connected). Even when busy only a few wait.
+      - alert: RabbitmqMessagesWaiting
+        expr: 'sum(rabbitmq_queue_messages_ready{namespace="rabbitmq"}) > 15'
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} RabbitMQ messages waiting for a consumer"
+          description: "Messages are piling up unconsumed: contentbot's workers aren't taking them. Which queues and their consumers: rabbitmq list_queues name messages_ready consumers; then contentbot's pods and logs (kubectl -n contentbot get pods)."

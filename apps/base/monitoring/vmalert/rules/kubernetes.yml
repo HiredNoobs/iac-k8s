@@ -40,6 +40,48 @@ groups:
         annotations:
           summary: vmalert can't send alerts to Alertmanager ({{ $labels.instance }})
           description: "{{ $labels.instance }} failed to send alerts to Alertmanager: vmalert's log has the error.\n  LABELS = {{ $labels }}"
+      # A scrape job with no targets left has no up series, so TargetDown can't fire for it, and
+      # the alerts on its metrics read as healthy. Every job scraped in the last day and not now
+      # (all of them when vmagent itself stops); a job removed on purpose fires for that day.
+      - alert: ScrapeJobMissing
+        expr: 'group by (job) (last_over_time(up[1d])) unless on (job) group by (job) (up)'
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: vmagent scrapes nothing for job {{ $labels.job }}
+          description: "Job {{ $labels.job }} had targets in the last day and has none now: its pods aren't Running, lost their prometheus.io annotations or port, or vmagent itself isn't running. vmagent's /targets page lists what it found."
+      # Flux's resources come from kube-state-metrics' custom resource config, not a job of their
+      # own: Flux not ready on the overview and FluxResourceNotReady depend on it.
+      - alert: FluxMetricsMissing
+        expr: 'absent(gotk_resource_info)'
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: kube-state-metrics reports no Flux resources
+          description: "gotk_resource_info is missing: kube-state-metrics can't read Flux's resources (its customResourceState config or RBAC, kube-state-metrics/release.yaml). Until it's back, nothing alerts on a failing Flux resource. kube-state-metrics' log says why."
+      # A rule whose query fails (bad MetricsQL or LogsQL after an upgrade, the datasource down)
+      # can't fire, and nothing else says so. In both vmalerts; rule is the failing rule's name.
+      - alert: VmalertRuleErrors
+        expr: |
+          sum by (job, group, rule) (label_replace(increase(vmalert_alerting_rules_errors_total[15m]), "rule", "$1", "alertname", "(.+)")) > 0
+          or
+          sum by (job, group, rule) (label_replace(increase(vmalert_recording_rules_errors_total[15m]), "rule", "$1", "recording", "(.+)")) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} rule {{ $labels.rule }} fails to evaluate"
+          description: "{{ $labels.rule }} (group {{ $labels.group }}) failed {{ $value | printf `%.0f` }} times in 15 minutes, so it can't fire. The error: {{ $labels.job }}'s /vmalert/groups page, or its log (kubectl -n monitoring logs deploy/{{ $labels.job }} --since=1h)."
+      # A group that takes longer than its interval skips evaluations: its alerts fire late or not
+      # at all.
+      - alert: VmalertEvaluationsMissed
+        expr: 'sum by (job, group) (increase(vmalert_iteration_missed_total[15m])) > 0'
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} skipped evaluations of group {{ $labels.group }}"
+          description: "Group {{ $labels.group }} skipped {{ $value | printf `%.0f` }} evaluations in 15 minutes: an evaluation took longer than the group's interval (a slow query, VictoriaMetrics or VictoriaLogs overloaded). vmalert_iteration_duration_seconds by group shows which."
 
   - name: Kubernetes
     interval: 60s

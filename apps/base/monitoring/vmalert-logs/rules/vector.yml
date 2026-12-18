@@ -3,7 +3,7 @@
 # source's format but didn't match it (format_mismatch, e.g. after an upgrade changed it). Either
 # way they lack that source's fields, so the detections that use them miss them. Lines without a
 # parser of their own aren't errors (tags generic). Also vector-aggregator starting without its
-# geo data.
+# geo data, and the line counts per log source behind LogSourceSilent.
 groups:
   - name: vector
     type: vlogs
@@ -59,3 +59,23 @@ groups:
             the sleep lets the collector read the line before the pod goes), then kubectl -n
             vector delete pod geodata.
           tested: "2026-10-18"
+
+  # Lines per log source every 5 minutes, written to VictoriaMetrics (vmagent) for LogSourceSilent
+  # (vmalert/rules/logging.yml): a series only for a source that sent something. Only sources that
+  # are never quiet for long: the router's syslog, the Proxmox hosts' and VMs' journals, Talos,
+  # the control planes' audit logs, Vault's audit log (External Secrets' reads). Per host, except
+  # the Gateway's access log (the blackbox probes), whose Envoy pods move between nodes.
+  - name: log-sources
+    type: vlogs
+    interval: 5m
+    rules:
+      - record: log_source_lines
+        expr: >-
+          event.dataset:in("syslog.log", "journald.log", "talos.log", "kubernetes.audit", "vault.audit")
+          | copy event.dataset as dataset, host.hostname as host
+          | stats by (dataset, host) count() as lines
+      - record: log_dataset_lines
+        expr: >-
+          event.dataset:in("envoy.access")
+          | copy event.dataset as dataset
+          | stats by (dataset) count() as lines
