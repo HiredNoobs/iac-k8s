@@ -329,7 +329,8 @@ specs:
       matchLabels:
         app.kubernetes.io/name: prometheus-blackbox-exporter
     egress:
-      # The sites through the Gateway.
+      # The sites through the Gateway: HTTPS, and HTTP for the apps that redirect to an http://
+      # address (the Gateway redirects that to HTTPS).
       - toEndpoints:
           - matchLabels:
               k8s:io.kubernetes.pod.namespace: envoy-gateway
@@ -337,6 +338,8 @@ specs:
         toPorts:
           - ports:
               - port: "10443"
+                protocol: TCP
+              - port: "10080"
                 protocol: TCP
       # The LoadBalancer IPs: Pi-hole's, rsyslog's and RabbitMQ's.
       - toEndpoints:
