@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 #
-# Checks the controllers' namespace lists against what's in those namespaces. Each controller has
-# access only to the namespaces in its list: one missing is that controller silently ignoring what's
-# there, one too many is access nothing uses. The lists are exactly:
+# Checks the namespace lists against what's in those namespaces. Each list grants access only to
+# its namespaces: one missing is a controller silently ignoring what's there (or Envoy's connections
+# to it dropped), one too many is access nothing uses. The lists are exactly:
 # - Reloader's (infrastructure/controllers/reloader/release.yaml): the namespaces with a
 #   Deployment, StatefulSet or DaemonSet annotated for it, or a HelmRelease whose values set such
 #   an annotation (on a chart's workload, in the release's namespace).
 # - Envoy Gateway's (infrastructure/controllers/envoy-gateway/release.yaml): the namespaces with
 #   Gateway API or Envoy Gateway objects. A reference into another namespace lands on one of
 #   those too: the Gateway's, or one with a ReferenceGrant.
+# - The Gateway's Envoy's, in Envoy Gateway's egress policy
+#   (infrastructure/configs/network-policies/envoy-gateway.yaml): the same namespaces, whose pods
+#   are its backends.
 #
 # Lint runs it on the Flux Kustomizations' builds, where the namespaces are set.
 #
@@ -46,29 +49,50 @@ def for_envoy_gateway(doc: dict) -> bool:
     return doc["apiVersion"].split("/")[0] in GATEWAY_GROUPS and "namespace" in doc["metadata"]
 
 
-# Each controller: its HelmRelease, the list in its values, and which objects need it.
-CONTROLLERS = {
-    "Reloader": ("reloader", lambda values: values["reloader"]["namespaces"], for_reloader),
-    "Envoy Gateway": (
-        "envoy-gateway",
-        lambda values: values["config"]["envoyGateway"]["provider"]["kubernetes"]["watch"]["namespaces"],
-        for_envoy_gateway,
-    ),
+def release_values(docs: list[dict], name: str) -> dict:
+    return next(d for d in docs if d["kind"] == "HelmRelease" and d["metadata"]["name"] == name)["spec"]["values"]
+
+
+def envoy_gateway_watch(docs: list[dict]) -> list[str]:
+    kubernetes = release_values(docs, "envoy-gateway")["config"]["envoyGateway"]["provider"]["kubernetes"]
+    return kubernetes["watch"]["namespaces"]
+
+
+def envoy_egress(docs: list[dict]) -> list[str]:
+    """The namespaces in the egress policy's namespace selector (matchExpressions, In)."""
+    policy = next(
+        d for d in docs
+        if d["kind"] == "CiliumNetworkPolicy"
+        and (d["metadata"]["name"], d["metadata"].get("namespace")) == ("egress", "envoy-gateway")
+    )
+    selectors = [to for spec in policy["specs"] for rule in spec["egress"] for to in rule.get("toEndpoints", [])]
+    return next(
+        expression["values"]
+        for selector in selectors
+        for expression in selector.get("matchExpressions", [])
+        if expression["key"] == "k8s:io.kubernetes.pod.namespace"
+    )
+
+
+# Each list: where it is, and which objects need their namespace in it.
+LISTS = {
+    "Reloader": (lambda docs: release_values(docs, "reloader")["reloader"]["namespaces"], for_reloader),
+    "Envoy Gateway": (envoy_gateway_watch, for_envoy_gateway),
+    "Envoy's egress policy": (envoy_egress, for_envoy_gateway),
 }
 
 
 def main(builds: list[str]) -> None:
     docs = [doc for build in builds for doc in yaml.safe_load_all(open(build, encoding="utf-8")) if doc]
-    releases = {doc["metadata"]["name"]: doc for doc in docs if doc["kind"] == "HelmRelease"}
 
     failed = False
-    for controller, (release, namespaces, needs) in CONTROLLERS.items():
+    for owner, (namespaces, needs) in LISTS.items():
         needed = {doc["metadata"]["namespace"] for doc in docs if needs(doc)}
-        listed = set(namespaces(releases[release]["spec"]["values"]))
+        listed = set(namespaces(docs))
         for namespace in sorted(needed - listed):
-            print(f"namespace-lists: {namespace} needs {controller}, add it to its list", file=sys.stderr)
+            print(f"namespace-lists: {namespace} needs {owner}, add it to its list", file=sys.stderr)
         for namespace in sorted(listed - needed):
-            print(f"namespace-lists: {namespace} is in {controller}'s list but has nothing for it", file=sys.stderr)
+            print(f"namespace-lists: {namespace} is in {owner}'s list but has nothing for it", file=sys.stderr)
         failed |= needed != listed
     sys.exit(failed)
 
