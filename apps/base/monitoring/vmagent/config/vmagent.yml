@@ -329,6 +329,10 @@ scrape_configs:
       - source_labels: [__meta_kubernetes_pod_phase]
         regex: "Running"
         action: keep
+      # Flux's controllers are annotated too; the flux job scrapes them.
+      - source_labels: [__meta_kubernetes_namespace]
+        regex: "flux-system"
+        action: drop
       # Discovery makes a target per declared container port, all rewritten to the annotated
       # port below: keep only the one declaring it (else duplicates, e.g. Envoy Gateway's
       # controller declares five ports).
