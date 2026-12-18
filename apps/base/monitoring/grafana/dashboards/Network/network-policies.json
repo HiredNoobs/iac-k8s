@@ -92,70 +92,6 @@
     },
     {
       "type": "stat",
-      "title": "Audited",
-      "id": 2,
-      "description": "Flows a policy would drop, let through by audit mode (policyAuditMode in infrastructure/controllers/cilium/release.yaml). 0 while policies are enforced; with audit mode on, each is traffic that enforcing would cut: allow it in a policy, or accept it.",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victorialogs"
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 6,
-        "x": 0,
-        "y": 1
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victorialogs"
-          },
-          "editorMode": "code",
-          "queryType": "stats",
-          "expr": "_time:$__range {event.dataset=\"hubble.flow\"} event.action:~\"^${verdict}$\" (Source.Namespace:~\"^${namespace}$\" or Destination.Namespace:~\"^${namespace}$\") event.action:=audit | count() as flows"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "noValue": "0",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      }
-    },
-    {
-      "type": "stat",
       "title": "Dropped by a policy",
       "id": 3,
       "description": "Flows a network policy dropped (POLICY_DENIED; POLICY_DENY for a deny rule): connections the policies don't allow. NetworkPolicyDenied alerts on them.",
@@ -165,8 +101,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 6,
+        "w": 8,
+        "x": 0,
         "y": 1
       },
       "targets": [
@@ -229,8 +165,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 12,
+        "w": 8,
+        "x": 8,
         "y": 1
       },
       "targets": [
@@ -293,8 +229,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 18,
+        "w": 8,
+        "x": 16,
         "y": 1
       },
       "targets": [

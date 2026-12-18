@@ -79,7 +79,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "time() - timestamp(cpustat_cpu{object=\"nodes\", host=~\"$node\"})",
+          "expr": "lag(cpustat_cpu{object=\"nodes\", host=~\"$node\"}[1d])",
           "legendFormat": "{{host}}",
           "range": false,
           "instant": true
