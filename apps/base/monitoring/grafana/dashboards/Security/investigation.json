@@ -850,7 +850,7 @@
       "type": "logs",
       "title": "Journals",
       "id": 48,
-      "description": "The VMs' journal lines mentioning this client and user (SSH, sudo, Forgejo).",
+      "description": "The Proxmox hosts' and the prx-999 VMs' journal lines mentioning this client and user (SSH, sudo, Proxmox, Forgejo).",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -870,7 +870,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{host.name=~\"prx-999-.*\"} -Systemd.Unit:=\"vault.service\" _msg:~\"${ip}\" _msg:~\"${user}\"",
+          "expr": "{host.name=~\"prx-[0-9]+|prx-999-.*\"} -Systemd.Unit:=\"vault.service\" _msg:~\"${ip}\" _msg:~\"${user}\"",
           "maxLines": 500
         }
       ],

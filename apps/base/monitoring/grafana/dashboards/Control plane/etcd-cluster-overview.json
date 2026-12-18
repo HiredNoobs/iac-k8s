@@ -919,7 +919,8 @@
                 "value": null
               }
             ]
-          }
+          },
+          "decimals": 0
         },
         "overrides": [
           {
@@ -984,7 +985,7 @@
             "uid": "${datasource}"
           },
           "exemplar": true,
-          "expr": "max(etcd_server_leader_changes_seen_total{instance=~\"$instance\",job=~\"$job\"})",
+          "expr": "max(increase(etcd_server_leader_changes_seen_total{instance=~\"$instance\",job=~\"$job\"}[$__range]))",
           "instant": false,
           "interval": "",
           "legendFormat": "Leader Changes",
@@ -1015,7 +1016,8 @@
                 "value": null
               }
             ]
-          }
+          },
+          "decimals": 0
         },
         "overrides": [
           {
@@ -1080,7 +1082,7 @@
             "uid": "${datasource}"
           },
           "exemplar": true,
-          "expr": "max(etcd_server_leader_changes_seen_total{instance=~\"$instance\",job=~\"$job\"})",
+          "expr": "sum(increase(etcd_server_proposals_failed_total{instance=~\"$instance\",job=~\"$job\"}[$__range]))",
           "hide": false,
           "instant": false,
           "interval": "",

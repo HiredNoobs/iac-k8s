@@ -35,7 +35,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "The number if available certificates",
+      "description": "Certificates whose Ready condition isn't True. 0 is good; anything else fires CertificateNotReady.\nIn vmui: certmanager_certificate_ready_status{condition!=\"True\"} == 1\nCLI: kubectl get certificates -A, then kubectl -n <namespace> describe certificate <name>",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -49,6 +49,10 @@
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
               }
             ]
           }
@@ -89,7 +93,7 @@
           "disableTextWrap": false,
           "editorMode": "code",
           "exemplar": false,
-          "expr": "count(certmanager_certificate_ready_status{condition=\"True\", cluster=~\"$cluster\", exported_namespace=~\"$namespace\"})",
+          "expr": "count(certmanager_certificate_ready_status{condition!=\"True\", cluster=~\"$cluster\", exported_namespace=~\"$namespace\"} == 1) or vector(0)",
           "fullMetaSearch": false,
           "includeNullMetadata": true,
           "instant": true,
@@ -100,7 +104,7 @@
           "useBackend": false
         }
       ],
-      "title": "Valid Certificates",
+      "title": "Not ready",
       "type": "stat"
     },
     {
