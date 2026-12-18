@@ -1,6 +1,6 @@
-# The controllers' network policies (the apps' are with each app): connections to a namespace's pods
-# are dropped except from what its policy lists. icmp-errors.yaml, lan-deny.yaml and node-deny.yaml
-# are cluster-wide, for any namespace's pods. Here, not with the controllers, as
+# The controllers' network policies (the apps' are with each app): connections to and from a
+# namespace's pods are dropped except what its policies list. icmp-errors.yaml, lan-deny.yaml and
+# node-deny.yaml are cluster-wide, for any namespace's pods. Here, not with the controllers, as
 # CiliumNetworkPolicy is a Cilium CRD.
 # The namespaces kube-apiserver calls (webhooks, APIServices) need a CiliumNetworkPolicy:
 # kube-apiserver runs on the control planes' host network, which only Cilium's entities select. Its
@@ -9,8 +9,9 @@
 # host network. A CiliumNetworkPolicy port without a protocol is any protocol, so each gives
 # protocol TCP: Cilium warns about a named port it can't find as UDP and SCTP, once a minute per
 # pod. Not here: Longhorn's ingress policies (but its webhooks', longhorn-system.yaml) and Flux's
-# policies come with them, kube-vip and node-exporter run on the host's network, and kube-system has
-# none.
+# policies come with them (Flux's egress is open: an allowlist's DNS rule would put its lookups
+# through the Cilium agents' proxy, which Flux deploys), kube-vip and node-exporter run on the
+# host's network, and kube-system has none.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

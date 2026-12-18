@@ -1,10 +1,9 @@
 transforms:
-  # Hubble's flows: the ones Cilium's agents drop or audit, the DNS lookups of pods whose egress
-  # policy has DNS rules, and the connections out of the pod network of pods whose egress is being
-  # learned (the export in infrastructure/controllers/cilium/release.yaml), one JSON line each in
-  # the agent's log, {"flow": {...}, "node_name", "time"}, as hubble.flow. The agent's own lines
-  # are generic's. Flow.traffic_direction is the datapath's, not the pod's: a pod's own outgoing
-  # packets can be INGRESS.
+  # Hubble's flows: the ones Cilium's agents drop or audit, and the DNS lookups of pods whose
+  # egress policy has DNS rules (the export in infrastructure/controllers/cilium/release.yaml), one
+  # JSON line each in the agent's log, {"flow": {...}, "node_name", "time"}, as hubble.flow. The
+  # agent's own lines are generic's. Flow.traffic_direction is the datapath's, not the pod's: a
+  # pod's own outgoing packets can be INGRESS.
   # Not kept: what every line repeats (the node's labels, each side's other labels, the cluster's
   # name, Hubble's version), the MAC addresses, and the duplicate time and node.
   hubble:
