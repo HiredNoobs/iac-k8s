@@ -5,4 +5,3 @@ metadata:
   labels:
     # Pi-hole's image starts as root and drops to its own user itself, which restricted refuses.
     pod-security.kubernetes.io/enforce: baseline
-    egress.hirednoobs.com/learning: "true"

@@ -32,7 +32,9 @@ spec:
       ports:
         - port: https
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# Quad9 for dnscrypt-proxy (config/dnscrypt-proxy/): DoH by address, and 9.9.9.9 as its bootstrap
+# resolver. The block lists (config/lists/adlists.txt), GitHub (Pi-hole's own: its update checks,
+# and raw.githubusercontent.com at each list update), and the metrics pushed to vmagent.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -40,6 +42,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -51,5 +54,37 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    - toEntities:
-        - all
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "8429"
+              protocol: TCP
+    - toCIDR:
+        - 9.9.9.9/32
+        - 149.112.112.9/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDR:
+        - 9.9.9.9/32
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: cdn.jsdelivr.net
+        - matchName: threatfox-api.abuse.ch
+        - matchName: urlhaus-api.abuse.ch
+        - matchName: github.com
+        - matchName: api.github.com
+        - matchName: raw.githubusercontent.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
