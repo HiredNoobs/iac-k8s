@@ -24,7 +24,9 @@ spec:
             - port: "9502"
               protocol: TCP
 ---
-# Egress learning (infrastructure/controllers/cilium/release.yaml).
+# Its own pods on every port (engines and replicas pick their ports as they go), the nodes, the
+# API's among them (left out of node-deny too: storage, on the nodes), and the backup target on
+# the NAS (CIFS).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -33,6 +35,7 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
+    # DNS through the agents' proxy, so Hubble records each lookup.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -44,5 +47,16 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
+    - toEndpoints:
+        - {}
     - toEntities:
-        - all
+        - host
+        - remote-node
+    - toCIDR:
+        - 192.168.111.6/32
+      toPorts:
+        - ports:
+            - port: "139"
+              protocol: TCP
+            - port: "445"
+              protocol: TCP
