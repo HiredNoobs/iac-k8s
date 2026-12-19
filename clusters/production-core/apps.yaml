@@ -9,22 +9,21 @@ spec:
     - name: infra-configs
   interval: 10m
   retryInterval: 1m
+  # Long enough for the StatefulSets, which replace their pods one at a time.
+  timeout: 10m
   sourceRef:
     kind: GitRepository
     name: flux-system
   path: ./apps/production-core
   prune: true
-  # Ready, and its Forgejo commit status a success, only once everything applied is ready (workloads
-  # rolled out, HelmReleases installed, Certificates issued, ExternalSecrets synced), within ten
-  # minutes: the StatefulSets replace their pods one at a time.
+  # Ready, and a success in its Forgejo commit status, only once everything applied is: workloads
+  # rolled out, HelmReleases installed, Certificates issued, ExternalSecrets synced.
   wait: true
-  timeout: 10m
 ---
 # RabbitMQ's users and permissions (Topology Operator). The operator's webhook rejects them until
-# their Secrets exist, which ESO creates from apps' ExternalSecrets: until then the dry-run fails
-# and this retries (retryInterval). Not dependsOn apps: apps waits for everything to be ready, so
-# one unhealthy app would hold these back, and contentbot can't log in to RabbitMQ until its user is
-# here.
+# ESO has created their Secrets from apps' ExternalSecrets; until then the dry-run fails and this
+# retries (retryInterval). Not dependsOn apps, which is Ready only when every app is: one unhealthy
+# app would hold these back, and contentbot, which needs its user here, could be that app.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
