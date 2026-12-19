@@ -129,7 +129,39 @@
       "versioning": "regex:^(?<major>\\d{4})-(?<minor>\\d{2})$"
     },
     {
-      "description": "Checks before and after merging, prBodyNotes add up across rules: first how the change reaches the cluster (by the package file's path), then the component's own checks",
+      "description": "Checks before and after merging, prBodyNotes adding up across rules in this order: the components' checks before merging, how the change reaches the cluster (by the package file's path), the components' checks after it, then the Lint run",
+      "matchPackageNames": ["longhorn"],
+      "prBodyNotes": ["**Before merging:**\nRead the upgrade notes: https://longhorn.io/docs/latest/deploy/upgrade/ (Longhorn can't be downgraded). Longhorn's role is narrowed by patches that test each rule's place first (the postRenderer in its release.yaml): check the Chart RBAC diff against them, a moved rule fails the release. Then every volume healthy and every node schedulable (Grafana Storage → Longhorn too), and a system backup:\n```sh\nkubectl -n longhorn-system get volumes.longhorn.io,nodes.longhorn.io\ndeployment longhorn_backup\n```"]
+    },
+    {
+      "matchPackageNames": ["quay.io/cilium/charts/cilium"],
+      "prBodyNotes": ["**Before merging:**\nEvery agent ready, and Grafana Network → Network policies to compare after:\n```sh\nkubectl -n kube-system get ds cilium   # READY = DESIRED\n```"]
+    },
+    {
+      "matchPackageNames": ["/envoyproxy/gateway/"],
+      "prBodyNotes": ["**Before merging:**\nCheck the Gateway API version the chart installs and bump `GATEWAY_API_VERSION` and its checksum in lint.yml by hand. Grafana Gateway → Envoy Gateway Global and Envoy Global, to compare after."]
+    },
+    {
+      "matchPackageNames": ["kube-vip", "plndr/kube-vip"],
+      "prBodyNotes": ["**Before merging:**\nkube-vip's role is narrowed to the API calls it makes (the postRenderer in its release.yaml): check the new version's against it. Note the LoadBalancer IPs:\n```sh\nkubectl get svc -A --field-selector spec.type=LoadBalancer\n```"]
+    },
+    {
+      "matchPackageNames": ["victoriametrics/victoria-metrics", "victoriametrics/vmagent", "victoriametrics/vmalert"],
+      "prBodyNotes": ["**Before merging:**\nThe release's update notes in VictoriaMetrics' changelog: some versions can't be rolled back (a new index format)."]
+    },
+    {
+      "matchPackageNames": ["rabbitmq"],
+      "prBodyNotes": ["**Before merging:**\nFor a minor version, every feature flag enabled: `rabbitmq list_feature_flags` (else `rabbitmq enable_feature_flag all`)."]
+    },
+    {
+      "matchPackageNames": ["redis", "oliver006/redis_exporter"],
+      "prBodyNotes": ["**Before merging:**\nRedis healthy and contentbot idle. The pods restart one at a time, and when the master's does the sentinels take about 10s to fail over, contentbot's writes failing meanwhile. In vmui:\n```\nALERTS{alertname=~\"Redis.*\", alertstate=\"firing\"}          # empty\nredis_instance_info{namespace=\"redis\"}                      # 3 pods, one role=\"master\"\nredis_master_link_up{namespace=\"redis\"}                     # 1 on both replicas\nsum(rabbitmq_queue_messages_ready{namespace=\"rabbitmq\"}) + sum(rabbitmq_queue_messages_unacked{namespace=\"rabbitmq\"})   # 0: nothing queued or in progress\n```"]
+    },
+    {
+      "matchPackageNames": ["vaultwarden/server"],
+      "prBodyNotes": ["**Before merging:**\nIt migrates its database on start: its volume has last night's backup (03:00).\n```sh\nkubectl -n longhorn-system get backups.longhorn.io --sort-by=.status.backupCreatedAt -l longhornvolume=$(kubectl -n vaultwarden get pvc -o jsonpath='{.items[0].spec.volumeName}')\n```"]
+    },
+    {
       "matchFileNames": ["apps/**"],
       "prBodyNotes": ["**After merging:**\n```sh\nflux reconcile kustomization apps --with-source --timeout=11m\n```\nIt returns once `apps` is Ready: applied, and every app rolled out and ready (it waits up to 10m). No new KubePodCrashLooping, KubePodNotReady or FluxResourceNotReady."]
     },
@@ -150,112 +182,112 @@
       "prBodyNotes": ["**After merging:**\n```sh\nflux reconcile kustomization flux-system --with-source\n```\nIt returns once `flux-system` (Flux itself and the other Kustomizations) is applied."]
     },
     {
-      "matchFileNames": [".forgejo/**"],
-      "prBodyNotes": ["**After merging:** CI only, nothing for Flux: the Lint run on the merge commit passes."]
-    },
-    {
       "matchPackageNames": ["longhorn"],
-      "prBodyNotes": ["**Before merging:**\nRead the upgrade notes: https://longhorn.io/docs/latest/deploy/upgrade/ (Longhorn can't be downgraded). Longhorn's role is narrowed by patches that test each rule's place first (the postRenderer in its release.yaml): check the Chart RBAC diff against them, a moved rule fails the release. Then every volume healthy and every node schedulable (Grafana Storage → Longhorn too), and a system backup:\n```sh\nkubectl -n longhorn-system get volumes.longhorn.io,nodes.longhorn.io\ndeployment longhorn_backup\n```", "**After merging:**\n```sh\nflux reconcile helmrelease -n longhorn-system longhorn --timeout=15m\nkubectl -n longhorn-system rollout status ds/longhorn-manager --timeout=10m\nkubectl -n longhorn-system get volumes.longhorn.io -o custom-columns=NAME:.metadata.name,ROBUSTNESS:.status.robustness,IMAGE:.status.currentImage\n```\nEvery volume healthy and its engine moving to the new version, Grafana Storage → Longhorn with no degraded or faulted volumes; PodRequestForbidden quiet."]
+      "prBodyNotes": ["```sh\nflux reconcile helmrelease -n longhorn-system longhorn --timeout=15m\nkubectl -n longhorn-system rollout status ds/longhorn-manager --timeout=10m\nkubectl -n longhorn-system get volumes.longhorn.io -o custom-columns=NAME:.metadata.name,ROBUSTNESS:.status.robustness,IMAGE:.status.currentImage\n```\nEvery volume healthy and its engine moving to the new version, Grafana Storage → Longhorn with no degraded or faulted volumes; PodRequestForbidden quiet."]
     },
     {
       "matchPackageNames": ["fluxcd/flux2"],
-      "prBodyNotes": ["**After merging:**\n```sh\nflux check\nflux get all -A --status-selector ready=false   # prints nothing\n```\nGrafana Flux → Flux Cluster Stats, and Flux's commit status on the next merge in Forgejo."]
+      "prBodyNotes": ["```sh\nflux check\nflux get all -A --status-selector ready=false   # lists only what isn't Ready\n```\nGrafana Flux → Flux Cluster Stats, and Flux's commit status on the next merge in Forgejo."]
     },
     {
       "matchPackageNames": ["cert-manager", "/^quay\\.io/jetstack/"],
-      "prBodyNotes": ["**After merging:**\n```sh\nflux reconcile helmrelease -n cert-manager cert-manager\nkubectl get certificates -A   # every one Ready\n```\nGrafana Platform → Cert-manager-Kubernetes; CertificateNotReady quiet."]
+      "prBodyNotes": ["```sh\nflux reconcile helmrelease -n cert-manager cert-manager\nkubectl get certificates -A   # every one Ready\n```\nGrafana Platform → Cert-manager-Kubernetes; CertificateNotReady quiet."]
     },
     {
       "matchPackageNames": ["external-secrets", "ghcr.io/external-secrets/external-secrets"],
-      "prBodyNotes": ["**After merging:**\n```sh\nflux reconcile helmrelease -n external-secrets external-secrets\nkubectl get externalsecrets -A   # every one SecretSynced\n```\nGrafana Platform → External Secrets Operator; ExternalSecretNotSynced quiet."]
+      "prBodyNotes": ["```sh\nflux reconcile helmrelease -n external-secrets external-secrets\nkubectl get externalsecrets -A   # every one SecretSynced\n```\nGrafana Platform → External Secrets Operator; ExternalSecretNotSynced quiet."]
     },
     {
       "matchPackageNames": ["quay.io/cilium/charts/cilium"],
-      "prBodyNotes": ["**Before merging:**\nEvery agent healthy, and Grafana Network → Network policies to compare after:\n```sh\nkubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status --brief\n```", "**After merging:**\n```sh\nflux reconcile helmrelease -n kube-system cilium --timeout=15m\nkubectl -n kube-system rollout status ds/cilium --timeout=15m\nkubectl -n kube-system rollout status deploy/cilium-operator --timeout=5m\nkubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status --brief\n```\nThe sites load and names resolve, Grafana Network → Network policies shows the same drops as before; NetworkPolicyDenied quiet."]
+      "prBodyNotes": ["```sh\nflux reconcile helmrelease -n kube-system cilium --timeout=15m\nkubectl -n kube-system rollout status ds/cilium --timeout=15m\nkubectl -n kube-system rollout status deploy/cilium-operator --timeout=5m\nkubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status --brief   # one agent: OK\n```\nThe sites load and names resolve, Grafana Network → Network policies shows the same drops as before; NetworkPolicyDenied quiet."]
     },
     {
       "matchPackageNames": ["/envoyproxy/gateway/"],
-      "prBodyNotes": ["**Before merging:**\nCheck the Gateway API version the chart installs and bump `GATEWAY_API_VERSION` and its checksum in lint.yml by hand. Grafana Gateway → Envoy Gateway Global and Envoy Global, to compare after.", "**After merging:**\n```sh\nflux reconcile helmrelease -n envoy-gateway envoy-gateway\nkubectl -n envoy-gateway get pods   # the controller and the Gateway's Envoy pods Running, none restarting\nkubectl get gateway,httproute -A    # Programmed and Accepted\n```\nThe sites load and an Authelia login works, the same Gateway dashboards, Grafana Services → Blackbox Exporter with every probe up; ProbeFailed and GatewayBackendErrors quiet."]
+      "prBodyNotes": ["```sh\nflux reconcile helmrelease -n envoy-gateway envoy-gateway\nkubectl -n envoy-gateway get pods   # the controller and the Gateway's Envoy pods Running, none restarting\nkubectl get gateway,httproute -A    # Programmed and Accepted\n```\nThe sites load and an Authelia login works, the same Gateway dashboards, Grafana Services → Blackbox Exporter with every probe up; ProbeFailed and GatewayBackendErrors quiet."]
     },
     {
       "matchPackageNames": ["kube-vip", "plndr/kube-vip"],
-      "prBodyNotes": ["**Before merging:**\nkube-vip's role is narrowed to the API calls it makes (the postRenderer in its release.yaml): check the new version's against it. Note the LoadBalancer IPs:\n```sh\nkubectl get svc -A --field-selector spec.type=LoadBalancer\n```", "**After merging:**\n```sh\nflux reconcile helmrelease -n kube-vip kube-vip\nkubectl get svc -A --field-selector spec.type=LoadBalancer   # the same EXTERNAL-IPs\n```\nThe Gateway and Pi-hole's DNS answer on them; PodRequestForbidden quiet."]
+      "prBodyNotes": ["```sh\nflux reconcile helmrelease -n kube-vip kube-vip\nkubectl get svc -A --field-selector spec.type=LoadBalancer   # the same EXTERNAL-IPs\n```\nThe Gateway and Pi-hole's DNS answer on them; PodRequestForbidden quiet."]
     },
     {
       "matchPackageNames": ["timberio/vector", "vectordotdev/vector", "docker.io/library/alpine", "docker.io/library/python"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n vector rollout status ds/vector --timeout=10m\nkubectl -n vector rollout status deploy/vector-aggregator --timeout=5m\nkubectl -n vector logs deploy/vector-aggregator -c geodata       # alpine: this month's geo data, or the volume's copy\nkubectl -n vector logs deploy/vector-aggregator -c threatintel   # python: each feed, or its last copy\n```\nGrafana Monitoring → Log pipeline: every source still arriving, no errors or drops; LogPipelineErrors, VectorSendFailing, VectorSinkStalled and VectorGeoDataMissing quiet."]
+      "prBodyNotes": ["```sh\nkubectl -n vector rollout status ds/vector --timeout=10m\nkubectl -n vector rollout status deploy/vector-aggregator --timeout=5m\nkubectl -n vector logs deploy/vector-aggregator -c geodata       # alpine: this month's geo data, or the volume's copy\nkubectl -n vector logs deploy/vector-aggregator -c threatintel   # python: each feed, or its last copy\n```\nGrafana Monitoring → Log pipeline: every source still arriving, no errors or drops; LogPipelineErrors, VectorSendFailing, VectorSinkStalled and VectorGeoDataMissing quiet."]
     },
     {
       "matchPackageNames": ["victoriametrics/victoria-metrics", "victoriametrics/vmagent", "victoriametrics/vmalert"],
-      "prBodyNotes": ["**Before merging:**\nThe release's update notes in VictoriaMetrics' changelog: some versions can't be rolled back (a new index format).", "**After merging:**\n```sh\nkubectl -n monitoring rollout status statefulset/victoriametrics --timeout=5m\nfor d in vmagent vmalert vmalert-logs; do kubectl -n monitoring rollout status deploy/$d --timeout=5m; done\n```\nIn vmui, `max by (job) (time() - timestamp(up))` under each job's interval (30s, blackbox 60s). Grafana Monitoring → VictoriaMetrics, vmagent and vmalert: ingestion steady, rules evaluating without errors; TargetDown quiet, Watchdog still reaching healthchecks.io."]
+      "prBodyNotes": ["```sh\nkubectl -n monitoring rollout status statefulset/victoriametrics --timeout=5m\nfor d in vmagent vmalert vmalert-logs; do kubectl -n monitoring rollout status deploy/$d --timeout=5m; done\n```\nIn vmui, `max by (job) (time() - timestamp(up))` under each job's interval (30s, blackbox 60s). Grafana Monitoring → VictoriaMetrics, vmagent and vmalert: ingestion steady, rules evaluating without errors; TargetDown quiet, Watchdog still reaching healthchecks.io."]
     },
     {
       "matchPackageNames": ["victoriametrics/victoria-logs"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n monitoring rollout status statefulset/victorialogs --timeout=5m\n```\nGrafana Monitoring → VictoriaLogs and Log pipeline: ingestion steady; Gateway → Gateway logs loads."]
+      "prBodyNotes": ["```sh\nkubectl -n monitoring rollout status statefulset/victorialogs --timeout=5m\n```\nGrafana Monitoring → VictoriaLogs and Log pipeline: ingestion steady; Gateway → Gateway logs loads."]
     },
     {
       "matchPackageNames": ["grafana/grafana", "victoriametrics-logs-datasource", "marcusolsson-dynamictext-panel"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n monitoring rollout status statefulset/grafana --timeout=10m\nkubectl -n monitoring exec grafana-0 -c grafana -- ls /var/lib/grafana/plugins   # exactly PLUGINS (statefulset.yaml)\n```\nLog in through Authelia, open Overview → Homelab overview and Gateway → Gateway logs (the VictoriaLogs plugin); no OOMKilled restarts (`deployment status monitoring`)."]
+      "prBodyNotes": ["```sh\nkubectl -n monitoring rollout status statefulset/grafana --timeout=10m\nkubectl -n monitoring exec grafana-0 -c grafana -- ls /var/lib/grafana/plugins   # exactly PLUGINS (statefulset.yaml)\n```\nLog in through Authelia, open Overview → Homelab overview and Gateway → Gateway logs (the VictoriaLogs plugin); no OOMKilled restarts (`deployment status monitoring`)."]
     },
     {
       "matchPackageNames": ["rabbitmq"],
-      "prBodyNotes": ["**Before merging:**\nFor a minor version, every feature flag enabled: `rabbitmq list_feature_flags` (else `rabbitmq enable_feature_flag all`).", "**After merging:**\n```sh\nkubectl -n rabbitmq rollout status statefulset/rabbitmq --timeout=15m\nrabbitmq cluster_status   # 3 running nodes\nrabbitmq diag metadata_store_status\n```\nGrafana Services → RabbitMQ-Overview with 3 nodes, contentbot still consuming (`sum(rabbitmq_queue_messages_ready{namespace=\"rabbitmq\"})` back to 0 in vmui). After a minor version, `rabbitmq enable_feature_flag all` again."]
+      "prBodyNotes": ["```sh\nkubectl -n rabbitmq rollout status statefulset/rabbitmq --timeout=15m\nrabbitmq cluster_status   # 3 running nodes\nrabbitmq diag metadata_store_status\n```\nGrafana Services → RabbitMQ-Overview with 3 nodes, contentbot still consuming (`sum(rabbitmq_queue_messages_ready{namespace=\"rabbitmq\"}) + sum(rabbitmq_queue_messages_unacked{namespace=\"rabbitmq\"})` back to 0 in vmui). After a minor version, `rabbitmq enable_feature_flag all` again."]
     },
     {
       "matchPackageNames": ["redis", "oliver006/redis_exporter"],
-      "prBodyNotes": ["**Before merging:**\nRedis healthy and contentbot idle. The pods restart one at a time, and when the master's does the sentinels take about 10s to fail over, contentbot's writes failing meanwhile. In vmui:\n```\nALERTS{alertname=~\"Redis.*\", alertstate=\"firing\"}          # empty\nredis_instance_info{namespace=\"redis\"}                      # 3 pods, one role=\"master\"\nredis_master_link_up{namespace=\"redis\"}                     # 1 on both replicas\nsum(rabbitmq_queue_messages_ready{namespace=\"rabbitmq\"})   # 0: contentbot isn't mid-job\n```", "**After merging:**\n```sh\nkubectl -n redis rollout status statefulset/redis --timeout=15m\nredis SENTINEL master redis      # flags master, num-slaves 2\nkubectl -n contentbot get pods   # no new restarts\nkubectl -n contentbot logs deploy/worker --since=20m | grep -iE 'redis|error' | tail\n```\nThe vmui queries again, Grafana Services → Redis; RedisNoMaster and RedisReplicaNotSyncing quiet."]
+      "prBodyNotes": ["```sh\nkubectl -n redis rollout status statefulset/redis --timeout=15m\nredis SENTINEL master redis      # flags master, num-slaves 2\nkubectl -n contentbot get pods   # no new restarts\nkubectl -n contentbot logs deploy/worker --since=20m | grep -iE 'redis|error' | tail\n```\nThe vmui queries again, Grafana Services → Redis; RedisNoMaster and RedisReplicaNotSyncing quiet."]
     },
     {
       "matchPackageNames": ["rabbitmqoperator/messaging-topology-operator"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n rabbitmq-system rollout status deploy/messaging-topology-operator --timeout=5m\nkubectl -n rabbitmq wait --for=condition=Ready users.rabbitmq.com --all --timeout=2m\nkubectl -n rabbitmq wait --for=condition=Ready permissions.rabbitmq.com --all --timeout=2m\n```\ncontentbot still consuming."]
+      "prBodyNotes": ["```sh\nkubectl -n rabbitmq-system rollout status deploy/messaging-topology-operator --timeout=5m\nkubectl -n rabbitmq wait --for=condition=Ready users.rabbitmq.com --all --timeout=2m\nkubectl -n rabbitmq wait --for=condition=Ready permissions.rabbitmq.com --all --timeout=2m\n```\ncontentbot still consuming."]
     },
     {
       "matchPackageNames": ["falco", "falcosecurity/falco"],
-      "prBodyNotes": ["**After merging:**\n```sh\nflux reconcile helmrelease -n falco falco\nkubectl -n falco rollout status ds/falco --timeout=10m   # a pod on every node\n```\nGrafana Security → Security overview still showing events; FalcoDroppingEvents and FalcoAlertsLost quiet."]
+      "prBodyNotes": ["```sh\nflux reconcile helmrelease -n falco falco\nkubectl -n falco rollout status ds/falco --timeout=10m   # a pod on every node\n```\nGrafana Security → Security overview still showing events; FalcoDroppingEvents and FalcoAlertsLost quiet."]
     },
     {
       "matchPackageNames": ["authelia/authelia", "lldap/lldap", "ghostunnel/ghostunnel"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n authelia rollout status statefulset/authelia --timeout=5m\nkubectl -n lldap rollout status statefulset/lldap --timeout=5m\nkubectl -n lldap create job --from=cronjob/lldap-bootstrap lldap-bootstrap-check\nkubectl -n lldap wait --for=condition=complete job/lldap-bootstrap-check --timeout=5m\nkubectl -n lldap delete job lldap-bootstrap-check\n```\nThen a login to a protected app (Grafana) through Authelia, end to end; Grafana Services → Authelia; LldapDirectoryDrift quiet."]
+      "prBodyNotes": ["```sh\nkubectl -n authelia rollout status statefulset/authelia --timeout=5m\nkubectl -n lldap rollout status statefulset/lldap --timeout=5m\nkubectl -n lldap create job --from=cronjob/lldap-bootstrap lldap-bootstrap-check\nkubectl -n lldap wait --for=condition=complete job/lldap-bootstrap-check --timeout=5m\nkubectl -n lldap delete job lldap-bootstrap-check\n```\nThen a login to a protected app (Grafana) through Authelia, end to end; Grafana Services → Authelia; LldapDirectoryDrift quiet."]
     },
     {
       "matchPackageNames": ["pihole/pihole", "klutchell/dnscrypt-proxy"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n pihole rollout status statefulset/pihole --timeout=10m\n```\nNames resolve from a LAN client, Grafana Services → Blackbox Exporter's DNS probes up; DnsProbeFailed and PiholeMetricsMissing quiet."]
+      "prBodyNotes": ["```sh\nkubectl -n pihole rollout status statefulset/pihole --timeout=10m\n```\nNames resolve from a LAN client, Grafana Services → Blackbox Exporter's DNS probes up; DnsProbeFailed and PiholeMetricsMissing quiet."]
     },
     {
       "matchPackageNames": ["prom/alertmanager"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n monitoring rollout status deploy/alertmanager --timeout=5m\n```\nAlertmanagerNotificationsFailing quiet, and Watchdog still reaching healthchecks.io."]
+      "prBodyNotes": ["```sh\nkubectl -n monitoring rollout status deploy/alertmanager --timeout=5m\n```\nAlertmanagerNotificationsFailing quiet, and Watchdog still reaching healthchecks.io."]
     },
     {
       "matchPackageNames": ["prometheus-blackbox-exporter", "prom/blackbox-exporter"],
-      "prBodyNotes": ["**After merging:**\n```sh\nflux reconcile helmrelease -n monitoring blackbox-exporter\nkubectl -n monitoring rollout status deploy/blackbox-exporter --timeout=5m\n```\nGrafana Services → Blackbox Exporter with every probe up, Overview's Sites down at 0."]
+      "prBodyNotes": ["```sh\nflux reconcile helmrelease -n monitoring blackbox-exporter\nkubectl -n monitoring rollout status deploy/blackbox-exporter --timeout=5m\n```\nGrafana Services → Blackbox Exporter with every probe up, Overview's Sites down at 0."]
     },
     {
       "matchPackageNames": ["prom/node-exporter", "kube-state-metrics", "registry.k8s.io/kube-state-metrics/kube-state-metrics"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n node-exporter rollout status ds/node-exporter --timeout=10m\nflux reconcile helmrelease -n monitoring kube-state-metrics\n```\nGrafana Hosts → Node Exporter Full and the Kubernetes / Views dashboards fill for every node, Security → Vulnerabilities still lists the images."]
+      "prBodyNotes": ["```sh\nkubectl -n node-exporter rollout status ds/node-exporter --timeout=10m\nflux reconcile helmrelease -n monitoring kube-state-metrics\n```\nGrafana Hosts → Node Exporter Full and the Kubernetes / Views dashboards fill for every node, Security → Vulnerabilities still lists the images."]
     },
     {
       "matchPackageNames": ["metrics-server", "registry.k8s.io/metrics-server/metrics-server", "ghcr.io/alex1989hu/kubelet-serving-cert-approver"],
-      "prBodyNotes": ["**After merging:**\n```sh\nflux reconcile helmrelease -n metrics-server metrics-server\nkubectl -n kubelet-serving-cert-approver rollout status deploy/kubelet-serving-cert-approver --timeout=5m\nkubectl top nodes   # works\nkubectl get csr     # none left Pending (the kubelets' serving certificates)\n```"]
+      "prBodyNotes": ["```sh\nflux reconcile helmrelease -n metrics-server metrics-server\nkubectl -n kubelet-serving-cert-approver rollout status deploy/kubelet-serving-cert-approver --timeout=5m\nkubectl top nodes   # works\nkubectl get csr     # none left Pending (the kubelets' serving certificates)\n```"]
     },
     {
       "matchPackageNames": ["registry.k8s.io/kubectl"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n kubectl rollout status deploy/events --timeout=5m\n```\nKubernetes events still arrive in VictoriaLogs: `_time:10m event.dataset:kubernetes.event | count()` above 0."]
+      "prBodyNotes": ["```sh\nkubectl -n kubectl rollout status deploy/events --timeout=5m\n```\nKubernetes events still arrive in VictoriaLogs: `_time:10m event.dataset:kubernetes.event | count()` above 0."]
     },
     {
       "matchPackageNames": ["rsyslog/rsyslog"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n rsyslog rollout status deploy/rsyslog --timeout=5m\n```\nThe LAN's syslog still arrives: `_time:15m {event.dataset=\"syslog.log\"} | count()` above 0, Grafana Network fills with the router's lines."]
+      "prBodyNotes": ["```sh\nkubectl -n rsyslog rollout status deploy/rsyslog --timeout=5m\n```\nThe LAN's syslog still arrives: `_time:15m {event.dataset=\"syslog.log\"} | count()` above 0, Grafana Network fills with the router's lines."]
     },
     {
       "matchPackageNames": ["gethomepage/homepage"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n homepage rollout status deploy/homepage --timeout=5m\n```\nThe page loads with every widget filled."]
+      "prBodyNotes": ["```sh\nkubectl -n homepage rollout status deploy/homepage --timeout=5m\n```\nThe page loads with every widget filled."]
     },
     {
       "matchPackageNames": ["hkotel/mealie"],
-      "prBodyNotes": ["**After merging:**\n```sh\nkubectl -n mealie rollout status deploy/mealie --timeout=5m\n```\nA login through Authelia (OIDC) works and the recipes load."]
+      "prBodyNotes": ["```sh\nkubectl -n mealie rollout status deploy/mealie --timeout=5m\n```\nA login through Authelia (OIDC) works and the recipes load."]
     },
     {
       "matchPackageNames": ["vaultwarden/server"],
-      "prBodyNotes": ["**Before merging:**\nIt migrates its database on start: its volume's last backup is from last night (Grafana Storage → Longhorn).", "**After merging:**\n```sh\nkubectl -n vaultwarden rollout status statefulset/vaultwarden --timeout=5m\n```\nA client logs in and syncs."]
+      "prBodyNotes": ["```sh\nkubectl -n vaultwarden rollout status statefulset/vaultwarden --timeout=5m\n```\nA client logs in and syncs."]
+    },
+    {
+      "matchFileNames": [".forgejo/**"],
+      "prBodyNotes": ["After merging, the Lint run on the merge commit passes."]
     }
   ]
 }
