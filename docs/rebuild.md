@@ -21,7 +21,7 @@ Flux takes the release over on its first reconcile: ``helm history cilium -n kub
 2. Straight away, before the infrastructure is ready (Longhorn and the rest take a few minutes): ``flux suspend kustomization apps``. The apps would otherwise start on new, empty volumes.
 3. Wait for the infrastructure: ``flux get kustomizations`` shows ``infra-controllers`` and ``infra-configs`` Ready. ``infra-operators`` fails until the apps are resumed: the topology operator's access is in ``rabbitmq``, the app's namespace. ``kubectl -n longhorn-system get secret longhorn-backup`` exists (ESO, from ``production/longhorn``), and Longhorn's UI (Settings > Backup Target) shows the NAS share available.
 4. Restore the volumes (below).
-5. ``flux resume kustomization apps``. The StatefulSets find their restored PVCs by name; ``infra-operators`` applies once ``rabbitmq`` exists, and ``rabbitmq-topology`` follows both.
+5. ``flux resume kustomization apps``. The StatefulSets find their restored PVCs by name; ``infra-operators`` applies once ``rabbitmq`` exists, and ``rabbitmq-topology`` once ``infra-operators`` is Ready and ``apps`` has created its users' Secrets. ``apps`` shows not Ready until every workload is up.
 
 ## Volumes
 
