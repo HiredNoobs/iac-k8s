@@ -28,7 +28,7 @@ Once per cluster, from the management VM. ``flux`` must be the version in tools-
 Flux posts each Kustomization's result on the iac-k8s commit it applied (``infrastructure/configs/flux-notifications``). The token belongs to ``flux-bot``, a plain Forgejo user that's a collaborator with Write access on iac-k8s only: Forgejo tokens can't be scoped to one repo, so a token of the owner would reach every repo. It has ``repository: Read and write`` and is in Vault under the key ``token``:
 
 ```bash
-vault kv put -mount=labv2 production/flux-system token=<token>
+vsecret set flux-system token   # prompts for it, hidden
 ```
 
 ## Upgrading Flux
