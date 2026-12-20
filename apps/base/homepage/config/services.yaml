@@ -90,6 +90,12 @@
   - Mealie:
       href: https://mealie.hirednoobs.com
       icon: mealie
+  - OpenCloud:
+      href: https://drive.hirednoobs.com
+      icon: open-cloud
+  - Overleaf:
+      href: https://latex.hirednoobs.com
+      icon: overleaf
   - Vaultwarden:
       href: https://vaultwarden.hirednoobs.com
       icon: vaultwarden
