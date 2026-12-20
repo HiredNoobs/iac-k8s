@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: overleaf
+  labels:
+    # Overleaf's image starts as root and drops to www-data itself, service by service, which
+    # restricted refuses. MongoDB and Redis meet restricted anyway.
+    pod-security.kubernetes.io/enforce: baseline

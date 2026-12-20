@@ -119,6 +119,12 @@
       "separateMultipleMinor": true
     },
     {
+      "description": "Overleaf's MongoDB stays on the version its release notes require (8.0) until a release names a newer one",
+      "matchFileNames": ["apps/base/overleaf/**"],
+      "matchPackageNames": ["mongo"],
+      "allowedVersions": "<8.1"
+    },
+    {
       "description": "Vendored manifests: update-pins.sh re-vendors them when the image changes",
       "matchPackageNames": ["ghcr.io/alex1989hu/kubelet-serving-cert-approver", "rabbitmqoperator/messaging-topology-operator"],
       "prBodyNotes": ["The vendored release manifest was replaced with the new version's: review its diff."]
@@ -154,12 +160,17 @@
       "prBodyNotes": ["**Before merging:**\nFor a minor version, every feature flag enabled: `rabbitmq list_feature_flags` (else `rabbitmq enable_feature_flag all`)."]
     },
     {
+      "matchFileNames": ["apps/base/redis/**"],
       "matchPackageNames": ["redis", "oliver006/redis_exporter"],
       "prBodyNotes": ["**Before merging:**\nRedis healthy and contentbot idle. The pods restart one at a time, and when the master's does the sentinels take about 10s to fail over, contentbot's writes failing meanwhile. In vmui:\n```\nALERTS{alertname=~\"Redis.*\", alertstate=\"firing\"}          # empty\nredis_instance_info{namespace=\"redis\"}                      # 3 pods, one role=\"master\"\nredis_master_link_up{namespace=\"redis\"}                     # 1 on both replicas\nsum(rabbitmq_queue_messages_ready{namespace=\"rabbitmq\"}) + sum(rabbitmq_queue_messages_unacked{namespace=\"rabbitmq\"})   # 0: nothing queued or in progress\n```"]
     },
     {
       "matchPackageNames": ["vaultwarden/server"],
       "prBodyNotes": ["**Before merging:**\nIt migrates its database on start: its volume has last night's backup (03:00).\n```sh\nkubectl -n longhorn-system get backups.longhorn.io --sort-by=.status.backupCreatedAt -l longhornvolume=$(kubectl -n vaultwarden get pvc -o jsonpath='{.items[0].spec.volumeName}')\n```"]
+    },
+    {
+      "matchPackageNames": ["sharelatex/sharelatex"],
+      "prBodyNotes": ["**Before merging:**\nThe release notes (https://docs.overleaf.com/on-premises/release-notes/release-notes-6.x.x): new required settings, and the MongoDB and Redis versions it needs. It migrates its database on start: each of its volumes has last night's backup (03:00).\n```sh\nfor v in $(kubectl -n overleaf get pvc -o jsonpath='{.items[*].spec.volumeName}'); do kubectl -n longhorn-system get backups.longhorn.io --sort-by=.status.backupCreatedAt -l longhornvolume=$v | tail -1; done\n```"]
     },
     {
       "matchFileNames": ["apps/**"],
@@ -230,6 +241,7 @@
       "prBodyNotes": ["```sh\nkubectl -n rabbitmq rollout status statefulset/rabbitmq --timeout=15m\nrabbitmq cluster_status   # 3 running nodes\nrabbitmq diag metadata_store_status\n```\nGrafana Services → RabbitMQ-Overview with 3 nodes, contentbot still consuming (`sum(rabbitmq_queue_messages_ready{namespace=\"rabbitmq\"}) + sum(rabbitmq_queue_messages_unacked{namespace=\"rabbitmq\"})` back to 0 in vmui). After a minor version, `rabbitmq enable_feature_flag all` again."]
     },
     {
+      "matchFileNames": ["apps/base/redis/**"],
       "matchPackageNames": ["redis", "oliver006/redis_exporter"],
       "prBodyNotes": ["```sh\nkubectl -n redis rollout status statefulset/redis --timeout=15m\nredis SENTINEL master redis      # flags master, num-slaves 2\nkubectl -n contentbot get pods   # no new restarts\nkubectl -n contentbot logs deploy/worker --since=20m | grep -iE 'redis|error' | tail\n```\nThe vmui queries again, Grafana Services → Redis; RedisNoMaster and RedisReplicaNotSyncing quiet."]
     },
@@ -280,6 +292,10 @@
     {
       "matchPackageNames": ["hkotel/mealie"],
       "prBodyNotes": ["```sh\nkubectl -n mealie rollout status deploy/mealie --timeout=5m\n```\nA login through Authelia (OIDC) works and the recipes load."]
+    },
+    {
+      "matchFileNames": ["apps/base/overleaf/**"],
+      "prBodyNotes": ["```sh\nfor s in mongo redis; do kubectl -n overleaf rollout status statefulset/$s --timeout=5m; done\nkubectl -n overleaf rollout status deploy/overleaf --timeout=10m\n```\nlatex.hirednoobs.com loads through Authelia, a project compiles and its PDF shows."]
     },
     {
       "matchPackageNames": ["vaultwarden/server"],

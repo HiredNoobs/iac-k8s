@@ -1,0 +1,146 @@
+# One Overleaf. Its services (web, real-time, the compiler and the rest) run together in this
+# container under runit, started as root and each dropping to www-data, so the namespace is
+# baseline. They log to files in the container (/var/log/overleaf), not to its output. Recreate:
+# the volume is ReadWriteOnce. No PDB: with one instance there's nothing to keep up in a drain.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: overleaf
+  labels:
+    app.kubernetes.io/name: overleaf
+    app.kubernetes.io/component: overleaf
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: overleaf
+      app.kubernetes.io/component: overleaf
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: overleaf
+        app.kubernetes.io/component: overleaf
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      # Shutting down flushes the open documents from Redis to MongoDB.
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        # MongoDB's replica set (config/init-replica-set.js), retried until MongoDB answers.
+        - name: mongo-init
+          image: mongo:8.0.40@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
+          command:
+            - sh
+            - -c
+            - until mongosh --quiet "$MONGO_URL" /config/init-replica-set.js; do sleep 5; done
+          env:
+            - name: MONGO_URL
+              value: mongodb://mongo-0.mongo.overleaf.svc.cluster.local:27017/?directConnection=true
+            - name: HOME
+              value: /tmp
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: mongo-init
+              mountPath: /config
+              readOnly: true
+            - name: mongo-init
+              mountPath: /etc/mongosh.conf
+              subPath: mongosh.conf
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: overleaf
+          image: sharelatex/sharelatex:6.3.4@sha256:8fe42ff1991cb0cd5a3750171d2c568f78cd8c75f60eba1279e5ddf6fd427271
+          securityContext:
+            allowPrivilegeEscalation: false
+          envFrom:
+            - secretRef:
+                name: overleaf
+          env:
+            - name: OVERLEAF_SITE_URL
+              value: https://latex.hirednoobs.com
+            - name: OVERLEAF_MONGO_URL
+              value: mongodb://mongo-0.mongo.overleaf.svc.cluster.local:27017/sharelatex?replicaSet=overleaf
+            # The same setting, read by different services.
+            - name: OVERLEAF_REDIS_HOST
+              value: redis
+            - name: REDIS_HOST
+              value: redis
+            # Requests come through the Gateway's Envoy (a pod, the only one let in by
+            # network-policy.yaml) and the container's own nginx: the client's address and HTTPS
+            # are taken from their headers.
+            - name: OVERLEAF_TRUSTED_PROXY_IPS
+              value: loopback,10.245.0.0/16
+            - name: OVERLEAF_SECURE_COOKIE
+              value: "true"
+            # There's no email to confirm addresses with.
+            - name: EMAIL_CONFIRMATION_DISABLED
+              value: "true"
+            # Files linked from other projects and their compiled output, not from URLs.
+            - name: ENABLED_LINKED_FILE_TYPES
+              value: project_file,project_output_file
+            # Previews of uploaded images (the filestore's ImageMagick conversions).
+            - name: ENABLE_CONVERSIONS
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          # web's status page through the container's nginx. The first start runs the database
+          # migrations before web listens.
+          startupProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              memory: 3Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/overleaf
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: overleaf-data
+        - name: mongo-init
+          configMap:
+            name: mongo-init
+        - name: tmp
+          emptyDir: {}

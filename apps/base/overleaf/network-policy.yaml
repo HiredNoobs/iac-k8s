@@ -1,0 +1,103 @@
+# Who reaches the namespace's pods: the Gateway's Envoy reaches Overleaf, and Overleaf its MongoDB
+# and Redis. Every other connection to them is dropped.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: overleaf
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: overleaf
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: public
+      ports:
+        - port: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongo
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: mongo
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: overleaf
+      ports:
+        - port: mongo
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: redis
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: overleaf
+      ports:
+        - port: redis
+---
+# Overleaf reaches its MongoDB and Redis, and nothing else leaves the namespace: no internet, so
+# documents stay here and nothing is fetched at compile time.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: egress
+specs:
+  - endpointSelector: {}
+    egress:
+      # DNS through the agents' proxy, so Hubble records each lookup.
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: kube-system
+              k8s-app: kube-dns
+        toPorts:
+          - ports:
+              - port: "53"
+                protocol: ANY
+            rules:
+              dns:
+                - matchPattern: "*"
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/component: overleaf
+    egress:
+      - toEndpoints:
+          - matchLabels:
+              app.kubernetes.io/component: mongo
+        toPorts:
+          - ports:
+              - port: "27017"
+                protocol: TCP
+      - toEndpoints:
+          - matchLabels:
+              app.kubernetes.io/component: redis
+        toPorts:
+          - ports:
+              - port: "6379"
+                protocol: TCP
