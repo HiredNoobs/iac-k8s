@@ -8,7 +8,7 @@ The upstream is ``git@git.hirednoobs.com:hirednoobs/iac-k8s.git``, every push is
 
 Flux runs in each cluster (``flux-system`` namespace), pulls this repo over SSH with a read-only deploy key and applies it on an interval, pruning whatever was removed. Nothing outside the cluster applies anything: merge to ``master`` and Flux picks it up within ``interval``, or straight away with ``flux reconcile kustomization flux-system --with-source``. Changes made by hand are reverted on the next reconcile, change the repo instead.
 
-CI (``.forgejo/workflows/lint.yml``) only validates, and must pass before a pull request merges: each Flux Kustomization's path is built (every kustomization must be under one) and checked against the Kubernetes and Flux schemas, Vector's config is validated and its unit tests run, the ATT&CK coverage files and the Investigation dashboard's detection filters match the alert rules, Reloader's and Envoy Gateway's namespace lists (and Envoy's egress policy's) match the namespaces using them, and the charts' roles match ``.forgejo/chart-rbac/``. Renovate (the renovate repo) opens a pull request for each new chart, image or tool version, a merge is a deploy.
+CI (``.forgejo/workflows/lint.yml``) only validates, and must pass before a pull request merges: each Flux Kustomization's path is built (every kustomization must be under one) and checked against the Kubernetes and Flux schemas, Vector's config is validated and its unit tests run, the ATT&CK coverage files and the Investigation dashboard's detection filters match the alert rules, Reloader's and Envoy Gateway's namespace lists (and Envoy's egress policy's) match the namespaces using them and are created with the controllers, and the charts' roles match ``.forgejo/chart-rbac/``. Renovate (the renovate repo) opens a pull request for each new chart, image or tool version, a merge is a deploy.
 
 The ``flux`` CLI on the management VM (installed by tools-bin's ``context-setup``) is for the bootstrap, upgrades and troubleshooting (``flux get kustomizations``, ``flux logs``, ``flux suspend``/``resume``).
 
@@ -35,7 +35,7 @@ Clusters are named after their tools-bin context with a ``-`` (``production.core
 - Placement with replicas, ``topologySpreadConstraints`` on ``topology.kubernetes.io/zone``, PDBs and resource requests. ``nodeSelector`` only for hardware (the Longhorn disk), no stack labels.
 - A network policy per namespace: connections to its pods are dropped except from what it lists. An app's is its ``network-policy.yaml`` (see [Adding an app](docs/apps.md#network-policy)), the controllers' are in ``infrastructure/configs/network-policies`` (``CiliumNetworkPolicy`` where kube-apiserver calls them: it runs on the host network, which only Cilium's entities select).
 - Upstream release manifests (no chart) are vendored unmodified, with their URL and checksum in the kustomization, and changed with patches.
-- Namespaces enforce the ``restricted`` pod security standard (``pod-security.kubernetes.io/enforce``), or ``baseline``/``privileged`` with a comment saying what needs it.
+- Namespaces (the apps' in ``infrastructure/controllers/namespaces.yaml``) enforce the ``restricted`` pod security standard (``pod-security.kubernetes.io/enforce``), or ``baseline``/``privileged`` with a comment saying what needs it.
 - Pods that don't use the Kubernetes API set ``automountServiceAccountToken: false``.
 - Admission policies (``infrastructure/configs/admission-policies``) check that workloads have digests and resource requests, and that Services reach the LAN only on a kube-vip LoadBalancer IP: a failure is allowed, and alerted on (KubeAdmissionPolicyViolation). Service account token Secrets are refused (and alerted on): they'd give whatever can create Secrets its namespace's tokens.
 - Each chart's roles and bindings, as the chart renders them with its release's values (before any postRenderer), are kept in ``.forgejo/chart-rbac/``, and lint fails when they change (a chart upgrade, a values change). A role stamped into each namespace on a list is kept once, so adding a namespace to Reloader's or Envoy Gateway's list doesn't change them. Regenerate them with ``.forgejo/scripts/chart-rbac.py`` (its header has the command) and review the diff with the change.
@@ -45,7 +45,7 @@ Clusters are named after their tools-bin context with a ``-`` (``production.core
 
 | Page | Covers |
 | --- | --- |
-| [Adding an app](docs/apps.md) | Its secrets (an ExternalSecret from Vault), its route (an HTTPRoute, Authelia, HTTPS backends) and its network policy. |
+| [Adding an app](docs/apps.md) | Its namespace, its secrets (an ExternalSecret from Vault), its route (an HTTPRoute, Authelia, HTTPS backends) and its network policy. |
 | [Flux](docs/flux.md) | The bootstrap, commit statuses on Forgejo, upgrading Flux. |
 | [Logging](docs/logging.md) | Vector's collectors and aggregator, where each log source comes from, its geo data and threat intel. |
 | [Rebuilding a cluster](docs/rebuild.md) | Flux on a new cluster, the Vault secrets it needs, restoring the volumes from Longhorn's backups. |

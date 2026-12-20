@@ -1,6 +1,10 @@
 # Adding an app
 
-What an app in ``apps/base/<app>/`` needs beyond its manifests: its secrets from Vault, its route through the Gateway, and its network policy.
+What an app in ``apps/base/<app>/`` needs beyond its manifests: its namespace, its secrets from Vault, its route through the Gateway, and its network policy.
+
+## Namespace
+
+The app's ``Namespace`` isn't in its directory but in ``infrastructure/controllers/namespaces.yaml``, with its pod security level. Flux applies it with the controllers, so it exists before Reloader and Envoy Gateway put their Roles in it: a namespace on their lists that doesn't exist yet fails their upgrade, and with it every Kustomization after the controllers. Lint fails if a namespace on their lists isn't created there.
 
 ## Secrets
 

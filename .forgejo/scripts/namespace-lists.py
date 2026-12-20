@@ -13,6 +13,10 @@
 #   (infrastructure/configs/network-policies/envoy-gateway.yaml): the same namespaces, whose pods
 #   are its backends.
 #
+# Reloader and Envoy Gateway put a Role in each namespace on their list, and their upgrade fails on
+# one that doesn't exist yet, so each listed namespace is created in the same build as their
+# HelmRelease (Flux applies Namespaces first) and in no other.
+#
 # Lint runs it on the Flux Kustomizations' builds, where the namespaces are set.
 #
 # Usage:
@@ -49,8 +53,12 @@ def for_envoy_gateway(doc: dict) -> bool:
     return doc["apiVersion"].split("/")[0] in GATEWAY_GROUPS and "namespace" in doc["metadata"]
 
 
+def is_release(doc: dict, name: str) -> bool:
+    return doc["kind"] == "HelmRelease" and doc["metadata"]["name"] == name
+
+
 def release_values(docs: list[dict], name: str) -> dict:
-    return next(d for d in docs if d["kind"] == "HelmRelease" and d["metadata"]["name"] == name)["spec"]["values"]
+    return next(d for d in docs if is_release(d, name))["spec"]["values"]
 
 
 def envoy_gateway_watch(docs: list[dict]) -> list[str]:
@@ -74,19 +82,31 @@ def envoy_egress(docs: list[dict]) -> list[str]:
     )
 
 
-# Each list: where it is, and which objects need their namespace in it.
+def misplaced(builds: dict[str, list[dict]], listed: set[str], release: str):
+    """Each listed namespace not created in the release's build, or created in another build too."""
+    for path, build in builds.items():
+        created = {d["metadata"]["name"] for d in build if d["kind"] == "Namespace"}
+        if any(is_release(d, release) for d in build):
+            yield from ((namespace, f"isn't created in {path}") for namespace in sorted(listed - created))
+        else:
+            yield from ((namespace, f"is also created in {path}") for namespace in sorted(listed & created))
+
+
+# Each list: where it is, which objects need their namespace in it, and the HelmRelease that puts
+# a Role in each of its namespaces (None for a list that doesn't).
 LISTS = {
-    "Reloader": (lambda docs: release_values(docs, "reloader")["reloader"]["namespaces"], for_reloader),
-    "Envoy Gateway": (envoy_gateway_watch, for_envoy_gateway),
-    "Envoy's egress policy": (envoy_egress, for_envoy_gateway),
+    "Reloader": (lambda docs: release_values(docs, "reloader")["reloader"]["namespaces"], for_reloader, "reloader"),
+    "Envoy Gateway": (envoy_gateway_watch, for_envoy_gateway, "envoy-gateway"),
+    "Envoy's egress policy": (envoy_egress, for_envoy_gateway, None),
 }
 
 
-def main(builds: list[str]) -> None:
-    docs = [doc for build in builds for doc in yaml.safe_load_all(open(build, encoding="utf-8")) if doc]
+def main(paths: list[str]) -> None:
+    builds = {path: [doc for doc in yaml.safe_load_all(open(path, encoding="utf-8")) if doc] for path in paths}
+    docs = [doc for build in builds.values() for doc in build]
 
     failed = False
-    for owner, (namespaces, needs) in LISTS.items():
+    for owner, (namespaces, needs, release) in LISTS.items():
         needed = {doc["metadata"]["namespace"] for doc in docs if needs(doc)}
         listed = set(namespaces(docs))
         for namespace in sorted(needed - listed):
@@ -94,6 +114,11 @@ def main(builds: list[str]) -> None:
         for namespace in sorted(listed - needed):
             print(f"namespace-lists: {namespace} is in {owner}'s list but has nothing for it", file=sys.stderr)
         failed |= needed != listed
+
+        problems = list(misplaced(builds, listed, release)) if release else []
+        for namespace, problem in problems:
+            print(f"namespace-lists: {namespace} is in {owner}'s list but {problem}: create it only with {owner}", file=sys.stderr)
+        failed |= bool(problems)
     sys.exit(failed)
 
 

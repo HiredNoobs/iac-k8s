@@ -1,0 +1,139 @@
+# The apps' namespaces and the Gateway's, created here so they exist before the controllers:
+# Reloader and Envoy Gateway put a Role in each namespace on their lists, and their upgrade fails
+# on one that doesn't exist yet. Flux applies Namespaces before the rest of a Kustomization, and
+# the apps come after this one. Lint checks every listed namespace is created here.
+#
+# Each enforces the restricted pod security standard, or says what needs a lower one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: advisory-map
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: authelia
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: contentbot
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: falco
+  labels:
+    # Falco watches every syscall on the node through eBPF (capabilities BPF, PERFMON, SYS_PTRACE,
+    # SYS_RESOURCE, host /proc and /etc read-only, the CRI socket), which baseline refuses.
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homepage
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubectl
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lldap
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mealie
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  # Its own namespace so the rest of monitoring stays restricted.
+  name: node-exporter
+  labels:
+    # node_exporter needs the host's network, PIDs and filesystem, which baseline refuses.
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: overleaf
+  labels:
+    # Overleaf's image starts as root and drops to www-data itself, service by service, which
+    # restricted refuses. MongoDB and Redis meet restricted anyway.
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pihole
+  labels:
+    # Pi-hole's image starts as root and drops to its own user itself, which restricted refuses.
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rabbitmq
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: redis
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rsyslog
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vaultwarden
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vector
+  labels:
+    # The collector reads the nodes' log files (hostPath), which baseline refuses.
+    pod-security.kubernetes.io/enforce: privileged
