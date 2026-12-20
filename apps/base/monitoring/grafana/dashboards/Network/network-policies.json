@@ -94,7 +94,7 @@
       "type": "stat",
       "title": "Dropped by a policy",
       "id": 3,
-      "description": "Flows a network policy dropped (POLICY_DENIED; POLICY_DENY for a deny rule): connections the policies don't allow. NetworkPolicyDenied alerts on them.",
+      "description": "Flows a network policy dropped (POLICY_DENIED; POLICY_DENY for a deny rule): connections the policies don't allow. NetworkPolicyDenied alerts on them, except world inside the pods' range (10.245.0.0/16): a pod that's gone, or one its node doesn't know yet.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"

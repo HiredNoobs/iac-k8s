@@ -11,9 +11,15 @@ groups:
       # that isn't a pod. src and dst, as a source label would replace the rule's own. rule is the
       # deny policy that dropped them (POLICY_DENY), empty when no policy allows them
       # (POLICY_DENIED).
+      # Not a pod address without a pod (world inside 10.245.0.0/16, the pods' range in
+      # infrastructure/controllers/cilium/release.yaml): one that's gone, still sent to until its
+      # clients notice (open connections, scrapes), or a new one its node doesn't know yet. Nothing
+      # outside the cluster is there, and a missing rule names the pod. The dashboard shows them.
       - alert: NetworkPolicyDenied
         expr: >-
           {event.dataset="hubble.flow"} event.action:=dropped event.reason:in(POLICY_DENIED, POLICY_DENY)
+          -(destination.ip:ipv4_range("10.245.0.0/16") Destination.Entities:world)
+          -(source.ip:ipv4_range("10.245.0.0/16") Source.Entities:world)
           | format "<Source.Namespace>/<Source.Workload.Name>" as src
           | format if (Source.Entities:*) "<Source.Entities>" as src
           | format "<Destination.Namespace>/<Destination.Workload.Name>" as dst
