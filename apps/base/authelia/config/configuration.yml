@@ -159,8 +159,9 @@ identity_providers:
         userinfo_signed_response_alg: 'none'
         token_endpoint_auth_method: 'client_secret_basic'
       # https://www.authelia.com/integration/openid-connect/clients/opencloud/
-      # OpenCloud's web UI. Its access tokens are JWTs, which OpenCloud checks against Authelia's
-      # keys; the groups in userinfo carry the role (apps/base/opencloud/config/proxy.yaml).
+      # OpenCloud's web UI. Its access tokens are JWTs for the audience drive.hirednoobs.com, which
+      # OpenCloud checks against Authelia's keys and that audience (PROXY_OIDC_AUDIENCES); the
+      # groups in userinfo carry the role (apps/base/opencloud/config/proxy.yaml).
       - client_id: 'opencloud'
         client_name: 'OpenCloud'
         public: true
@@ -172,6 +173,9 @@ identity_providers:
           - 'https://drive.hirednoobs.com/'
           - 'https://drive.hirednoobs.com/oidc-callback.html'
           - 'https://drive.hirednoobs.com/oidc-silent-redirect.html'
+        audience:
+          - 'https://drive.hirednoobs.com'
+        requested_audience_mode: 'implicit'
         lifespan: 'long_refresh'
         scopes:
           - 'openid'

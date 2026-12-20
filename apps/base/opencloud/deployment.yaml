@@ -55,9 +55,12 @@ spec:
               value: 0.0.0.0:9205
             # Authelia instead of OpenCloud's own identity provider. The web UI is the public
             # client `opencloud`; groups carries the role (config/proxy.yaml), offline_access
-            # keeps the session past the access token.
+            # keeps the session past the access token. Only access tokens Authelia issued for
+            # OpenCloud are accepted (the client's audience).
             - name: OC_OIDC_ISSUER
               value: https://auth.hirednoobs.com
+            - name: PROXY_OIDC_AUDIENCES
+              value: https://drive.hirednoobs.com
             - name: OC_EXCLUDE_RUN_SERVICES
               value: idp
             - name: WEB_OIDC_CLIENT_ID
