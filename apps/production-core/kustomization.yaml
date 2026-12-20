@@ -18,3 +18,4 @@ resources:
   - ../base/vaultwarden
   - ../base/mealie
   - ../base/advisory-map
+  - ../base/overleaf

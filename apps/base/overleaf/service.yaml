@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: overleaf
+  labels:
+    app.kubernetes.io/name: overleaf
+    app.kubernetes.io/component: overleaf
+spec:
+  selector:
+    app.kubernetes.io/name: overleaf
+    app.kubernetes.io/component: overleaf
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

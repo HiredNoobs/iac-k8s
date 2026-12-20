@@ -1,0 +1,28 @@
+# Overleaf Community Edition (https://github.com/overleaf/overleaf), LaTeX projects compiled and
+# viewed in the browser at latex.hirednoobs.com. Plain manifests (Overleaf ships a Docker Compose
+# toolkit, no chart): Overleaf with a MongoDB and a Redis of its own, which nothing else uses.
+# Their volumes (projects and compiles, the database, Redis' AOF) are on Longhorn (nightly
+# backups, infrastructure/configs/longhorn). Nothing in the namespace reaches the internet.
+#
+# Behind Authelia's forward auth, then Overleaf's own login. The admin account is created at
+# /launchpad on the first start; Overleaf sends no email, so other accounts get their activation
+# link from the admin pages.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: overleaf
+resources:
+  - namespace.yaml
+  - network-policy.yaml
+  - external-secret.yaml
+  - mongo.yaml
+  - redis.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - httproute.yaml
+  - security-policy.yaml
+configMapGenerator:
+  - name: mongo-init
+    files:
+      - config/init-replica-set.js
+      - config/mongosh.conf
