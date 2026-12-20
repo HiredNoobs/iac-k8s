@@ -99,6 +99,9 @@ spec:
             # Files linked from other projects and their compiled output, not from URLs.
             - name: ENABLED_LINKED_FILE_TYPES
               value: project_file,project_output_file
+            # Previews of uploaded images (the filestore's ImageMagick conversions).
+            - name: ENABLE_CONVERSIONS
+              value: "true"
           ports:
             - name: http
               containerPort: 80
