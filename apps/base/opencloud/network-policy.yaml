@@ -19,7 +19,8 @@ spec:
         - port: http
 ---
 # Authelia (auth.hirednoobs.com, the Gateway's address, so Envoy's pods after the Service
-# translation) for its discovery, keys and userinfo, and nothing else: no internet.
+# translation) for its discovery, keys and userinfo, and Collabora for its discovery, and nothing
+# else: no internet.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -46,4 +47,12 @@ spec:
       toPorts:
         - ports:
             - port: "10443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: collabora
+            app.kubernetes.io/name: collabora
+      toPorts:
+        - ports:
+            - port: "9980"
               protocol: TCP

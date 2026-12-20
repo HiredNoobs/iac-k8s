@@ -169,6 +169,10 @@
       "prBodyNotes": ["**Before merging:**\nIt migrates its database on start: its volume has last night's backup (03:00).\n```sh\nkubectl -n longhorn-system get backups.longhorn.io --sort-by=.status.backupCreatedAt -l longhornvolume=$(kubectl -n vaultwarden get pvc -o jsonpath='{.items[0].spec.volumeName}')\n```"]
     },
     {
+      "matchPackageNames": ["collabora/code"],
+      "prBodyNotes": ["**Before merging:**\nThe release notes (https://www.collaboraoffice.com/code-26-04-release-notes/, a new major version has its own page): a setting in deployment.yaml's args renamed or gone, or a change to Landlock sandboxing (COOL_FORCE_LANDLOCK)."]
+    },
+    {
       "matchPackageNames": ["opencloudeu/opencloud-rolling"],
       "prBodyNotes": ["**Before merging:**\nThe release notes (https://github.com/opencloud-eu/opencloud/releases): breaking changes, a change to the web UI's core apps (WEB_UI_CORE_APPS in deployment.yaml lists them all but app-store), and for a major version the Rolling upgrade notes (https://docs.opencloud.eu/docs/admin/maintenance/upgrade/rolling/). It migrates its data on start: its volume has last night's backup (03:00).\n```sh\nkubectl -n longhorn-system get backups.longhorn.io --sort-by=.status.backupCreatedAt -l longhornvolume=$(kubectl -n opencloud get pvc opencloud-data -o jsonpath='{.spec.volumeName}') | tail -1\n```"]
     },
@@ -298,8 +302,12 @@
       "prBodyNotes": ["```sh\nkubectl -n mealie rollout status deploy/mealie --timeout=5m\n```\nA login through Authelia (OIDC) works and the recipes load."]
     },
     {
+      "matchFileNames": ["apps/base/collabora/**"],
+      "prBodyNotes": ["```sh\nkubectl -n collabora rollout status deploy/collabora --timeout=5m\n```\nA spreadsheet on drive.hirednoobs.com opens, takes an edit and saves."]
+    },
+    {
       "matchFileNames": ["apps/base/opencloud/**"],
-      "prBodyNotes": ["```sh\nkubectl -n opencloud rollout status deploy/opencloud --timeout=5m\n```\ndrive.hirednoobs.com logs in through Authelia and the files list."]
+      "prBodyNotes": ["```sh\nkubectl -n opencloud rollout status deploy/opencloud --timeout=5m\n```\ndrive.hirednoobs.com logs in through Authelia, the files list, and a spreadsheet opens in Collabora."]
     },
     {
       "matchFileNames": ["apps/base/overleaf/**"],

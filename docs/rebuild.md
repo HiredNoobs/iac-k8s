@@ -32,6 +32,9 @@ Longhorn backs up every volume to ``cifs://192.168.111.6/longhorn-backups`` each
 | ``data-vaultwarden-0`` | ``vaultwarden`` | The vault itself. | Yes. |
 | ``data-authelia-0`` | ``authelia`` | 2FA registrations, consents. Encrypted with ``AUTHELIA_STORAGE_ENCRYPTION_KEY``: Vault's must be the one it was written with. | Yes. |
 | ``mealie-data`` | ``mealie`` | Recipes. | Yes. |
+| ``overleaf-data``, ``data-mongo-0`` | ``overleaf`` | Projects: their files and history on the first, users and projects in MongoDB on the second. Restore both from the same night. | Yes. |
+| ``data-redis-0`` | ``overleaf`` | Overleaf's sessions and edits not yet written to MongoDB (the AOF). | If wanted. |
+| ``opencloud-data`` | ``opencloud`` | Files, shares and accounts (its built-in user directory, whose service passwords are Vault's). | Yes. |
 | ``data-lldap-0`` | ``lldap`` | Users and groups. Its hourly bootstrap recreates what's in git (``apps/base/lldap/bootstrap``) with Vault's passwords, anything made only in the UI needs the backup. Password hashes depend on ``LLDAP_KEY_SEED``. | Yes. |
 | ``advisory-map-vex`` | ``advisory-map`` | Verdicts on the findings, made by hand. Without them every finding is unassessed again. | Yes. |
 | ``data-grafana-0`` | ``monitoring`` | Users, preferences, anything made in the UI. Dashboards and data sources are provisioned from git. | If wanted. |
@@ -55,6 +58,9 @@ Under ``labv2/`` (kv v2), what each ExternalSecret reads. Where an ExternalSecre
 | ``production/lldap`` | LLDAP | ``LLDAP_JWT_SECRET``, ``LLDAP_KEY_SEED``, ``LLDAP_ADMIN_PASS``, ``HIREDNOOBS_PASSWORD`` |
 | ``production/grafana`` | Grafana | ``GRAFANA_ADMIN_PASS``, ``GRAFANA_OIDC_CLIENT_SECRET`` |
 | ``production/mealie`` | Mealie | ``OIDC_CLIENT_SECRET`` |
+| ``production/overleaf`` | Overleaf | ``OVERLEAF_SESSION_SECRET``, ``OVERLEAF_INVITE_TOKEN_SECRET`` |
+| ``production/opencloud`` | OpenCloud | ``OC_SYSTEM_USER_ID``, ``OC_SERVICE_ACCOUNT_ID``, ``GRAPH_APPLICATION_ID``, ``STORAGE_USERS_MOUNT_ID``, ``OC_JWT_SECRET``, ``OC_TRANSFER_SECRET``, ``OC_URL_SIGNING_SECRET``, ``OC_MACHINE_AUTH_API_KEY``, ``OC_SYSTEM_USER_API_KEY``, ``OC_SERVICE_ACCOUNT_SECRET``, ``IDM_SVC_PASSWORD``, ``IDM_REVASVC_PASSWORD``, ``IDM_IDPSVC_PASSWORD``, ``COLLABORATION_WOPI_SECRET`` |
+| ``production/collabora`` | Collabora | ``PROOF_KEY`` |
 | ``production/homepage`` | Homepage's widgets | ``HOMEPAGE_VAR_*`` (the ones ``apps/base/homepage/config/services.yaml`` uses) |
 | ``production/pihole`` | Pi-hole | ``PIHOLE_WEB_ADMIN_PASS``, ``PIHOLE_API_APP_PWHASH`` |
 | ``production/redis`` | Redis, the redis-ca ClusterIssuer | ``REDIS_ADMIN_PASSWORD``, ``REDIS_REPLICA_PASSWORD``, ``REDIS_SENTINEL_PASSWORD``, ``REDIS_EXPORTER_PASSWORD``, ``ca.crt``, ``ca.key`` |

@@ -20,3 +20,4 @@ resources:
   - ../base/advisory-map
   - ../base/overleaf
   - ../base/opencloud
+  - ../base/collabora
