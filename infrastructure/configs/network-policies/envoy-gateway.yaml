@@ -95,6 +95,7 @@ specs:
                   - lldap
                   - mealie
                   - monitoring
+                  - opencloud
                   - overleaf
                   - pihole
                   - rabbitmq

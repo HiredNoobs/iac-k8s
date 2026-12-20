@@ -1,0 +1,9 @@
+# Merged into OpenCloud's default Content-Security-Policy: the web UI talks to Authelia itself
+# (discovery, tokens, userinfo).
+directives:
+  connect-src:
+    - 'https://auth.hirednoobs.com'
+  frame-src:
+    - 'https://auth.hirednoobs.com'
+  script-src:
+    - 'https://auth.hirednoobs.com'
