@@ -68,6 +68,28 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+        # The TeX Live packages the image lacks (config/install-texlive-packages.sh), as the image's
+        # root user, like Overleaf's own start.
+        - name: texlive
+          image: sharelatex/sharelatex:6.3.4@sha256:8fe42ff1991cb0cd5a3750171d2c568f78cd8c75f60eba1279e5ddf6fd427271
+          command: ["sh", "/texlive/install-texlive-packages.sh"]
+          env:
+            - name: TEXMFHOME
+              value: /var/lib/overleaf/texmf
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: texlive
+              mountPath: /texlive
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/overleaf
       containers:
         - name: overleaf
           image: sharelatex/sharelatex:6.3.4@sha256:8fe42ff1991cb0cd5a3750171d2c568f78cd8c75f60eba1279e5ddf6fd427271
@@ -102,6 +124,9 @@ spec:
             # Previews of uploaded images (the filestore's ImageMagick conversions).
             - name: ENABLE_CONVERSIONS
               value: "true"
+            # The TeX Live packages installed by the texlive init container.
+            - name: TEXMFHOME
+              value: /var/lib/overleaf/texmf
           ports:
             - name: http
               containerPort: 80
@@ -142,5 +167,8 @@ spec:
         - name: mongo-init
           configMap:
             name: mongo-init
+        - name: texlive
+          configMap:
+            name: texlive
         - name: tmp
           emptyDir: {}

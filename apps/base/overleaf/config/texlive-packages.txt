@@ -1,0 +1,15 @@
+# TeX Live packages installed on top of the image's scheme-basic, by their TeX Live name (a .sty's
+# package: tlmgr search --global --file /booktabs.sty). Only packages without executables (tlmgr's
+# user mode), so not biblatex's biber.
+booktabs
+caption
+enumitem
+float
+listings
+microtype
+multirow
+pgf
+preprint
+siunitx
+titlesec
+xcolor
