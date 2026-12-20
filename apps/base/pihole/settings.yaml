@@ -29,6 +29,7 @@ data:
     192.168.111.101 auth.hirednoobs.com;\
     192.168.111.101 bazarr.hirednoobs.com;\
     192.168.111.101 drive.hirednoobs.com;\
+    192.168.111.101 office.hirednoobs.com;\
     192.168.111.101 grafana.hirednoobs.com;\
     192.168.111.101 homepage.hirednoobs.com;\
     192.168.111.101 jellyfin.hirednoobs.com;\
@@ -89,6 +90,7 @@ data:
     local=/auth.hirednoobs.com/;\
     local=/bazarr.hirednoobs.com/;\
     local=/drive.hirednoobs.com/;\
+    local=/office.hirednoobs.com/;\
     local=/grafana.hirednoobs.com/;\
     local=/homepage.hirednoobs.com/;\
     local=/jellyfin.hirednoobs.com/;\

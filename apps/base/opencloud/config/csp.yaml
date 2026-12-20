@@ -1,7 +1,10 @@
 # Merged into OpenCloud's default Content-Security-Policy: the web UI calls Authelia itself
-# (discovery, tokens, userinfo) and renews its session in a hidden frame on Authelia.
+# (discovery, tokens, userinfo) and renews its session in a hidden frame on Authelia, and opens
+# office documents in Collabora's editor in a frame.
 directives:
   connect-src:
     - 'https://auth.hirednoobs.com'
+    - 'https://office.hirednoobs.com'
   frame-src:
     - 'https://auth.hirednoobs.com'
+    - 'https://office.hirednoobs.com'

@@ -21,6 +21,13 @@ metadata:
 apiVersion: v1
 kind: Namespace
 metadata:
+  name: collabora
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
   name: contentbot
   labels:
     pod-security.kubernetes.io/enforce: restricted

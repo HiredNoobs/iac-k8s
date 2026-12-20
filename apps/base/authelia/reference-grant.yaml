@@ -12,6 +12,9 @@ spec:
       namespace: advisory-map
     - group: gateway.envoyproxy.io
       kind: SecurityPolicy
+      namespace: collabora
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
       namespace: homepage
     - group: gateway.envoyproxy.io
       kind: SecurityPolicy

@@ -90,6 +90,7 @@ specs:
                 values:
                   - advisory-map
                   - authelia
+                  - collabora
                   - gateway
                   - homepage
                   - lldap

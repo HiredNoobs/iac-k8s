@@ -85,6 +85,20 @@ spec:
               value: "false"
             - name: WEB_UI_CORE_APPS
               value: files,search,text-editor,pdf-viewer,external,admin-settings,epub-reader,preview,rclone-crypt
+            # Office documents open in Collabora (apps/base/collabora). The collaboration service
+            # runs in this process, reads Collabora's editors from its discovery in-cluster and
+            # hands browsers Collabora's own URLs; Collabora reads and saves through the proxy's
+            # /wopi on drive.hirednoobs.com (no path: the service refuses one).
+            - name: OC_ADD_RUN_SERVICES
+              value: collaboration
+            - name: COLLABORATION_APP_NAME
+              value: CollaboraOnline
+            - name: COLLABORATION_APP_PRODUCT
+              value: Collabora
+            - name: COLLABORATION_APP_ADDR
+              value: http://collabora.collabora.svc
+            - name: COLLABORATION_WOPI_SRC
+              value: https://drive.hirednoobs.com
           ports:
             - name: http
               containerPort: 9200

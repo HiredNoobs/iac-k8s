@@ -30,6 +30,7 @@ spec:
       namespaces:
         - advisory-map
         - authelia
+        - collabora
         - contentbot
         - envoy-gateway
         - homepage
