@@ -238,7 +238,8 @@ jobs:
           done
 
       # Reloader's and Envoy Gateway's namespace lists, and Envoy's egress policy's, are the
-      # namespaces with something for them.
+      # namespaces with something for them, and Reloader's and Envoy Gateway's are created with
+      # them.
       - name: Namespace lists
         run: python3 .forgejo/scripts/namespace-lists.py /tmp/builds/*.yaml
 

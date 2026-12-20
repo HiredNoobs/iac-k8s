@@ -1,7 +1,8 @@
+# The shared Gateway, and the routes to things that aren't apps in this repo (the NAS, Proxmox)
+# or not yet (the stacks). An app's own HTTPRoute lives with the app.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - namespace.yaml
   - envoy-proxy.yaml
   - gateway.yaml
   - certificate.yaml
