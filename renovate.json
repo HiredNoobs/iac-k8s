@@ -295,7 +295,7 @@
     },
     {
       "matchFileNames": ["apps/base/overleaf/**"],
-      "prBodyNotes": ["```sh\nfor s in mongo redis; do kubectl -n overleaf rollout status statefulset/$s --timeout=5m; done\nkubectl -n overleaf rollout status deploy/overleaf --timeout=10m\n```\nlatex.hirednoobs.com loads through Authelia, a project compiles and its PDF shows."]
+      "prBodyNotes": ["```sh\nfor s in mongo redis; do kubectl -n overleaf rollout status statefulset/$s --timeout=5m; done\nkubectl -n overleaf rollout status deploy/overleaf --timeout=10m\n```\nlatex.hirednoobs.com loads through Authelia, a project compiles and its PDF shows. The TeX Live packages were installed (prints nothing):\n```sh\nkubectl -n overleaf logs deploy/overleaf -c texlive | grep \"not installed\"\n```\nIf they weren't, the image has a newer TeX Live: move the snapshot in `apps/base/overleaf/config/install-texlive-packages.sh` to the format date on a compile log's first line."]
     },
     {
       "matchPackageNames": ["vaultwarden/server"],

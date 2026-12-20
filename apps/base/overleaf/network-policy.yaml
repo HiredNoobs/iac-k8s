@@ -62,8 +62,8 @@ spec:
       ports:
         - port: redis
 ---
-# Overleaf reaches its MongoDB and Redis, and nothing else leaves the namespace: no internet, so
-# documents stay here and nothing is fetched at compile time.
+# Overleaf reaches its MongoDB and Redis, and texlive.info for the TeX Live packages its init
+# container installs (config/install-texlive-packages.sh). Nothing else leaves the namespace.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -100,4 +100,10 @@ specs:
         toPorts:
           - ports:
               - port: "6379"
+                protocol: TCP
+      - toFQDNs:
+          - matchName: texlive.info
+        toPorts:
+          - ports:
+              - port: "443"
                 protocol: TCP

@@ -2,7 +2,9 @@
 # viewed in the browser at latex.hirednoobs.com. Plain manifests (Overleaf ships a Docker Compose
 # toolkit, no chart): Overleaf with a MongoDB and a Redis of its own, which nothing else uses.
 # Their volumes (projects and compiles, the database, Redis' AOF) are on Longhorn (nightly
-# backups, infrastructure/configs/longhorn). Nothing in the namespace reaches the internet.
+# backups, infrastructure/configs/longhorn). The TeX Live packages the image lacks
+# (config/texlive-packages.txt) are installed on Overleaf's volume, from texlive.info: the
+# namespace's only internet access.
 #
 # Behind Authelia's forward auth, then Overleaf's own login. The admin account is created at
 # /launchpad on the first start; Overleaf sends no email, so other accounts get their activation
@@ -25,3 +27,7 @@ configMapGenerator:
     files:
       - config/init-replica-set.js
       - config/mongosh.conf
+  - name: texlive
+    files:
+      - config/texlive-packages.txt
+      - config/install-texlive-packages.sh
