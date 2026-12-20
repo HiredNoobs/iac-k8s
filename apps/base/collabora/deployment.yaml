@@ -41,11 +41,13 @@ spec:
           # coolwsd.xml settings, after the image's entrypoint (/usr/bin/coolwsd).
           args:
             # Plain HTTP: TLS ends at the Gateway, and the editor's URLs (in its discovery) are
-            # https://office.hirednoobs.com whoever asks.
+            # https://office.hirednoobs.com whoever asks. drive.hirednoobs.com's certificate is
+            # checked.
             - --o:ssl.enable=false
             - --o:ssl.termination=true
+            - --o:ssl.ssl_verification=true
             - --o:server_name=office.hirednoobs.com
-            # Only OpenCloud's documents (aliasgroup1).
+            # Only OpenCloud's documents (aliasgroup1; the variable alone doesn't set the mode).
             - --o:storage.wopi.alias_groups[@mode]=groups
             - --o:admin_console.enable=false
             # Nothing reaching the internet, from the pod or the browser: no update check or

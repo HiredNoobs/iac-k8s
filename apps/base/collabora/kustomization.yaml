@@ -2,8 +2,8 @@
 # documents in, at office.hirednoobs.com behind Authelia. OpenCloud's collaboration service (in
 # apps/base/opencloud) lists Collabora's editors from its discovery, in-cluster, and the browser
 # loads the editor from here in a frame; Collabora reads and saves the document through
-# drive.hirednoobs.com/wopi with a per-document token. Its own namespace: its document sandbox
-# isn't OpenCloud's concern, and a change to its pod security leaves OpenCloud's alone.
+# drive.hirednoobs.com/wopi with a per-document token. Its own namespace, so a change to its pod
+# security (its document sandbox, deployment.yaml) leaves OpenCloud's alone.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: collabora

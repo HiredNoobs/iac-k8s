@@ -307,7 +307,7 @@
     },
     {
       "matchFileNames": ["apps/base/opencloud/**"],
-      "prBodyNotes": ["```sh\nkubectl -n opencloud rollout status deploy/opencloud --timeout=5m\n```\ndrive.hirednoobs.com logs in through Authelia and the files list."]
+      "prBodyNotes": ["```sh\nkubectl -n opencloud rollout status deploy/opencloud --timeout=5m\n```\ndrive.hirednoobs.com logs in through Authelia, the files list, and a spreadsheet opens in Collabora."]
     },
     {
       "matchFileNames": ["apps/base/overleaf/**"],
