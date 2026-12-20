@@ -1,0 +1,14 @@
+# The files, the user directory and the services' state (/var/lib/opencloud). Its own PVC rather
+# than a StatefulSet's template, so removing the Deployment from git leaves the data.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opencloud-data
+  labels:
+    app.kubernetes.io/name: opencloud
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 20Gi

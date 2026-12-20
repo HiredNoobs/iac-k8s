@@ -1,0 +1,9 @@
+# The proxy's role mapping, which only its config file can set: the role comes from the groups
+# claim of Authelia's userinfo, the first entry matching wins, and a user matching none gets a 403.
+role_assignment:
+  driver: oidc
+  oidc_role_mapper:
+    role_claim: groups
+    role_mapping:
+      - role_name: admin
+        claim_value: admins

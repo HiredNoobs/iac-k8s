@@ -169,6 +169,10 @@
       "prBodyNotes": ["**Before merging:**\nIt migrates its database on start: its volume has last night's backup (03:00).\n```sh\nkubectl -n longhorn-system get backups.longhorn.io --sort-by=.status.backupCreatedAt -l longhornvolume=$(kubectl -n vaultwarden get pvc -o jsonpath='{.items[0].spec.volumeName}')\n```"]
     },
     {
+      "matchPackageNames": ["opencloudeu/opencloud-rolling"],
+      "prBodyNotes": ["**Before merging:**\nThe release notes (https://github.com/opencloud-eu/opencloud/releases): breaking changes, a change to the web UI's core apps (WEB_UI_CORE_APPS in deployment.yaml lists them all but app-store), and for a major version the Rolling upgrade notes (https://docs.opencloud.eu/docs/admin/maintenance/upgrade/rolling/). It migrates its data on start: its volume has last night's backup (03:00).\n```sh\nkubectl -n longhorn-system get backups.longhorn.io --sort-by=.status.backupCreatedAt -l longhornvolume=$(kubectl -n opencloud get pvc opencloud-data -o jsonpath='{.spec.volumeName}') | tail -1\n```"]
+    },
+    {
       "matchPackageNames": ["sharelatex/sharelatex"],
       "prBodyNotes": ["**Before merging:**\nThe release notes (https://docs.overleaf.com/on-premises/release-notes/release-notes-6.x.x): new required settings, and the MongoDB and Redis versions it needs. It migrates its database on start: each of its volumes has last night's backup (03:00).\n```sh\nfor v in $(kubectl -n overleaf get pvc -o jsonpath='{.items[*].spec.volumeName}'); do kubectl -n longhorn-system get backups.longhorn.io --sort-by=.status.backupCreatedAt -l longhornvolume=$v | tail -1; done\n```"]
     },
@@ -292,6 +296,10 @@
     {
       "matchPackageNames": ["hkotel/mealie"],
       "prBodyNotes": ["```sh\nkubectl -n mealie rollout status deploy/mealie --timeout=5m\n```\nA login through Authelia (OIDC) works and the recipes load."]
+    },
+    {
+      "matchFileNames": ["apps/base/opencloud/**"],
+      "prBodyNotes": ["```sh\nkubectl -n opencloud rollout status deploy/opencloud --timeout=5m\n```\ndrive.hirednoobs.com logs in through Authelia and the files list."]
     },
     {
       "matchFileNames": ["apps/base/overleaf/**"],

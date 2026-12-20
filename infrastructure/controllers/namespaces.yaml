@@ -88,6 +88,13 @@ metadata:
 apiVersion: v1
 kind: Namespace
 metadata:
+  name: opencloud
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
   name: overleaf
   labels:
     # Overleaf's image starts as root and drops to www-data itself, service by service, which

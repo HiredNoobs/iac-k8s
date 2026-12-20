@@ -77,10 +77,12 @@ access_control:
       subject: 'group:admins'
       policy: 'two_factor'
 
-# OpenID Connect provider, for apps with their own login (Mealie, Grafana). Its HMAC secret comes from
-# AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE. A client gets in with its secret, its users
-# with the client's authorization_policy (password and 2FA); which users an app accepts is up to
-# the app (e.g. Mealie's group settings). Consent is implicit: these are our own apps.
+# OpenID Connect provider, for apps with their own login (Mealie, Grafana, OpenCloud). Its HMAC
+# secret comes from AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE. A confidential client gets
+# in with its secret, a public one (a web UI doing its own login in the browser) with PKCE alone;
+# users get in with the client's authorization_policy (password and 2FA), and which users an app
+# accepts is up to the app (e.g. Mealie's group settings). Consent is implicit: these are our own
+# apps.
 #
 # https://www.authelia.com/configuration/identity-providers/openid-connect/provider/
 identity_providers:
@@ -90,6 +92,15 @@ identity_providers:
         algorithm: 'RS256'
         use: 'sig'
         key: {{ secret "/secrets/oidc-jwks-key" | mindent 10 "|" | msquote }}
+    # Browser clients call the token, revocation and userinfo endpoints themselves, which answer
+    # cross-origin requests only from these origins.
+    cors:
+      endpoints:
+        - 'token'
+        - 'revocation'
+        - 'userinfo'
+      allowed_origins:
+        - 'https://drive.hirednoobs.com'
     # Refresh tokens for a week (the default is 90 minutes), so an idle session lasts overnight.
     lifespans:
       custom:
@@ -147,3 +158,36 @@ identity_providers:
         access_token_signed_response_alg: 'none'
         userinfo_signed_response_alg: 'none'
         token_endpoint_auth_method: 'client_secret_basic'
+      # https://www.authelia.com/integration/openid-connect/clients/opencloud/
+      # OpenCloud's web UI. Its access tokens are JWTs for the audience drive.hirednoobs.com, which
+      # OpenCloud checks against Authelia's keys and that audience (PROXY_OIDC_AUDIENCES); the
+      # groups in userinfo carry the role (apps/base/opencloud/config/proxy.yaml).
+      - client_id: 'opencloud'
+        client_name: 'OpenCloud'
+        public: true
+        authorization_policy: 'two_factor'
+        consent_mode: 'implicit'
+        require_pkce: true
+        pkce_challenge_method: 'S256'
+        redirect_uris:
+          - 'https://drive.hirednoobs.com/'
+          - 'https://drive.hirednoobs.com/oidc-callback.html'
+          - 'https://drive.hirednoobs.com/oidc-silent-redirect.html'
+        audience:
+          - 'https://drive.hirednoobs.com'
+        requested_audience_mode: 'implicit'
+        lifespan: 'long_refresh'
+        scopes:
+          - 'openid'
+          - 'email'
+          - 'profile'
+          - 'groups'
+          - 'offline_access'
+        response_types:
+          - 'code'
+        grant_types:
+          - 'authorization_code'
+          - 'refresh_token'
+        access_token_signed_response_alg: 'RS256'
+        userinfo_signed_response_alg: 'none'
+        token_endpoint_auth_method: 'none'

@@ -1,0 +1,7 @@
+# Merged into OpenCloud's default Content-Security-Policy: the web UI calls Authelia itself
+# (discovery, tokens, userinfo) and renews its session in a hidden frame on Authelia.
+directives:
+  connect-src:
+    - 'https://auth.hirednoobs.com'
+  frame-src:
+    - 'https://auth.hirednoobs.com'
