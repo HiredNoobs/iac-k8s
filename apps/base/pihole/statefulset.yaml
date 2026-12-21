@@ -88,6 +88,10 @@ spec:
             limits:
               memory: 512Mi
           volumeMounts:
+            # The lists and gravity. They stay when only this container restarts, as sync's ready
+            # file does: a ready Pi-hole without them would block nothing.
+            - name: pihole
+              mountPath: /etc/pihole
             - name: sync
               mountPath: /run/pihole-sync
               readOnly: true
@@ -123,7 +127,7 @@ spec:
               readOnly: true
 
         # Keeps Pi-hole's lists in line with config/lists/ through the local API, and pushes
-        # Pi-hole's metrics to vmagent every minute.
+        # Pi-hole's metrics to vmagent every minute. Not as root, the image's default user.
         - name: sync-lists
           image: pihole/pihole:2026.11.0@sha256:66c798d79a95c2691f280329c3611dba1746117c61c9f331907ca35a06a52778
           command: ["bash", "/scripts/sync-lists.sh"]
@@ -144,6 +148,16 @@ spec:
               value: https://vmagent.monitoring.svc.cluster.local:8429/api/v1/import/prometheus
             - name: METRICS_CA
               value: /etc/pihole-metrics/ca.crt
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
           resources:
             requests:
               cpu: 10m
@@ -162,6 +176,9 @@ spec:
             - name: metrics-ca
               mountPath: /etc/pihole-metrics
               readOnly: true
+            # bash's temporary files for here-strings.
+            - name: tmp
+              mountPath: /tmp
 
       volumes:
         - name: dnscrypt-proxy
@@ -173,7 +190,11 @@ spec:
         - name: scripts
           configMap:
             name: pihole-scripts
+        - name: pihole
+          emptyDir: {}
         - name: sync
+          emptyDir: {}
+        - name: tmp
           emptyDir: {}
         # Only the monitoring CA (metrics-certificate.yaml), read on every push.
         - name: metrics-ca
