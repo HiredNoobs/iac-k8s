@@ -49,6 +49,9 @@ spec:
             - --tlsKeyFile=/etc/vmagent/tls/tls.key
             - --remoteWrite.url=https://victoriametrics.monitoring.svc:8428/api/v1/write
             - --remoteWrite.tmpDataPath=/vmagentdata
+            # Under the emptyDir's limit, which would evict the pod and lose the whole buffer: the
+            # oldest data goes first instead. vmagent writes it in 500MB chunks.
+            - --remoteWrite.maxDiskUsagePerURL=500MB
             - --remoteWrite.tlsCAFile=/etc/vmagent/tls/ca.crt
             # On every series: the Kubernetes and cert-manager dashboards select by cluster.
             - --remoteWrite.label=cluster=production-core
