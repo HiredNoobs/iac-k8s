@@ -252,6 +252,7 @@ scrape_configs:
           - https://grafana.hirednoobs.com/api/health
           - https://lldap.hirednoobs.com/
           - https://mealie.hirednoobs.com/
+          - https://drive.hirednoobs.com/
           - https://vaultwarden.hirednoobs.com/
           - https://rabbitmq.hirednoobs.com/
           - https://pihole.hirednoobs.com/
@@ -285,6 +286,8 @@ scrape_configs:
         targets:
           - https://homepage.hirednoobs.com/
           - https://advisory-map.hirednoobs.com/
+          - https://latex.hirednoobs.com/
+          - https://office.hirednoobs.com/
           - https://alertmanager.hirednoobs.com/
           - https://victoriametrics.hirednoobs.com/
           - https://victorialogs.hirednoobs.com/
