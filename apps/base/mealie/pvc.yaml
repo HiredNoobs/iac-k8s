@@ -1,11 +1,13 @@
-# The SQLite database and the recipe images (/app/data). Its own PVC rather than a StatefulSet's
-# template, so removing the Deployment from git leaves the data.
+# The SQLite database and the recipe images (/app/data). Never pruned: removing it from git
+# leaves the data.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: mealie-data
   labels:
     app.kubernetes.io/name: mealie
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: longhorn

@@ -1,5 +1,5 @@
-# Overleaf's data (/var/lib/overleaf): project files, history, compiles and their output. Its own
-# PVC rather than a StatefulSet's template, so removing the Deployment from git leaves the data.
+# Overleaf's data (/var/lib/overleaf): project files, history, compiles and their output. Never
+# pruned: removing it from git leaves the data.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -7,6 +7,8 @@ metadata:
   labels:
     app.kubernetes.io/name: overleaf
     app.kubernetes.io/component: overleaf
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: longhorn

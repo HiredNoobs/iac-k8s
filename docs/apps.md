@@ -6,6 +6,8 @@ What an app in ``apps/base/<app>/`` needs beyond its manifests: its namespace, i
 
 The app's ``Namespace`` isn't in its directory but in ``infrastructure/controllers/namespaces.yaml``, with its pod security level. Flux applies it with the controllers, so it exists before Reloader and Envoy Gateway put their Roles in it: a namespace on their lists that doesn't exist yet fails their upgrade, and with it every Kustomization after the controllers. Lint fails if a namespace on their lists isn't created there.
 
+An app with a volume: annotate its namespace, and any ``PersistentVolumeClaim`` of its own, with ``kustomize.toolkit.fluxcd.io/prune: disabled``. Without it, removing them from git deletes the volume (its StorageClass' reclaim policy is ``Delete``). A StatefulSet's claims stay when it's removed, they only need the namespace's.
+
 ## Secrets
 
 External Secrets Operator syncs them from Vault through the ``vault`` ClusterSecretStore (``infrastructure/configs``). ESO logs in with Vault's ``kubernetes/<cluster>`` auth mount, set up by iac-homelab's ``terraform/vault`` root, and can only read ``labv2/<environment>/*``.
