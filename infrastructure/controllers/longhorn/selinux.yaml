@@ -1,4 +1,4 @@
-# Lets Longhorn mount with an SELinux label: volumes (the StorageClasses' and PVs' mountOptions,
+# Lets Longhorn mount with an SELinux label: volumes (the StorageClass' and PVs' mountOptions,
 # context=...) and the backup share (the backup target's cifsOptions, release.yaml). Without one a
 # volume's files are unlabeled_t and the share is network_fs_t (Talos' label for CIFS/NFS, which
 # pods can't write), and every write to them is an SELinux denial in Talos' audit log

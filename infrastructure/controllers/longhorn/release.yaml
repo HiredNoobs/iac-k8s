@@ -64,8 +64,7 @@ spec:
       # versions or usage data: upgrades come from Renovate.
       upgradeChecker: false
       allowCollectingLonghornUsageMetrics: false
-    # The default StorageClass, longhorn. longhorn-single (one copy) is in
-    # infrastructure/configs/longhorn.
+    # The default StorageClass, longhorn.
     persistence:
       defaultClassReplicaCount: 2
       defaultDataLocality: best-effort
@@ -100,8 +99,8 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: vmagent
-  # The default StorageClass with an SELinux label for its volumes (selinux.yaml), as
-  # longhorn-single has: the chart has no value for mountOptions. longhorn-manager makes the class
+  # The default StorageClass with an SELinux label for its volumes (selinux.yaml), copied into each
+  # PV when it's made: the chart has no value for mountOptions. longhorn-manager makes the class
   # from this ConfigMap, so it's the chart's as rendered for these values (1.13.0) plus
   # mountOptions; check it against the chart's templates/storageclass.yaml after an upgrade.
   postRenderers:
