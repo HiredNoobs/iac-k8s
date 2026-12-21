@@ -75,24 +75,21 @@ jobs:
           git checkout -q FETCH_HEAD
 
       # The Vector step takes minutes (each test file in its own run): it runs only the sides
-      # (collector, aggregator) whose config or tests the push changes, both for config/common/
-      # or this workflow. Compared with the commit the push replaced, or master for a new branch
-      # (which also counts master's changes since the branch). Whenever that can't be fetched or
-      # compared (a force-push's old commit gone, ...), both run.
+      # (collector, aggregator) whose config or tests differ from the base, both for config/common/
+      # or this workflow. A branch's base is master, not its previous push: only its last commit's
+      # status counts for merging, so that run has to test the whole branch (master's changes since
+      # count too). master's base is the commit the push replaced. If the base can't be fetched or
+      # compared, both run.
       - name: Changes
         id: changes
         env:
           TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.ref == 'refs/heads/master' && github.event.before || 'master' }}
         run: |
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          case "$BEFORE" in
-            "" | *[!0]*) base=${BEFORE:-master} ;;
-            *) base=master ;;
-          esac
           sides="aggregator collector"
           if git -c http.extraHeader="Authorization: Basic $auth" \
-               fetch -q --depth 1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "$base" &&
+               fetch -q --depth 1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "$BASE" &&
              changed=$(git diff --name-only FETCH_HEAD "$GITHUB_SHA"); then
             sides=$(printf '%s\n' "$changed" | sed -nE \
               -e 's#^(\.forgejo/workflows/lint\.yml|apps/base/vector/config/common/.*)$#aggregator collector#p' \
@@ -100,7 +97,7 @@ jobs:
               -e 's#^apps/base/vector/tests/(geo|threat)/.*#aggregator#p' |
               tr ' ' '\n' | sort -u | tr '\n' ' ')
           fi
-          echo "Vector tests: ${sides:-none} (compared with $base)"
+          echo "Vector tests: ${sides:-none} (compared with $BASE)"
           echo "sides=$sides" >> "$GITHUB_OUTPUT"
 
       - name: Install tools
