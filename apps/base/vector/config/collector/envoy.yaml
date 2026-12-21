@@ -38,6 +38,10 @@ transforms:
           . = remove!(., [key])
           if is_string(s) && s != "-" && s != "" { . = set!(., [field], s) }
         }
+        # The site as Envoy matches it to a route, whatever the client sent: lowercase, without the
+        # last colon and what follows it (a port, but Envoy doesn't check).
+        site = string(get!(., ["url.domain"])) ?? null
+        if site != null { ."url.domain" = downcase(replace!(site, r':[^:\]]*$', "")) }
         # The client, downstream_remote_address without its port ([...] for IPv6). An address
         # that doesn't parse stays as it is.
         addr, err = parse_regex(string(.downstream_remote_address) ?? "", r'^\[?(?P<ip>[0-9A-Fa-f.:]+?)\]?:(?P<port>\d+)$')
@@ -129,7 +133,7 @@ transforms:
     type: filter
     inputs: [envoy]
     condition: |
-      site = replace(string(."url.domain") ?? "", r':443$', "")
+      site = ."url.domain"
       path = ."url.path"
       routine = (site == "metrics.hirednoobs.com" && path == "/influx/api/v2/write") ||
         (site == "journald.hirednoobs.com" && path == "/journald") ||

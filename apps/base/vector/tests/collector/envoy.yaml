@@ -58,13 +58,13 @@ tests:
               # No upstream time header: none, not 0.
               assert!(!exists(."Proxy.UpstreamServiceTime"))
 
-  - name: "Envoy access lines without an upstream's response: refused by ext_authz (flags, a browser), none sent to an IPv6 client, an upstream TLS failure, a connection the RBAC filter closed"
+  - name: "Envoy access lines without an upstream's response: refused by ext_authz (flags, a browser, a Host header with capitals and a port), none sent to an IPv6 client, an upstream TLS failure, a connection the RBAC filter closed"
     inputs:
       - insert_at: pods
         type: vrl
         source: |
           . = {
-            "message": "{\":authority\":\"grafana.hirednoobs.com\",\"bytes_received\":\"0\",\"bytes_sent\":\"0\",\"downstream_local_address\":\"10.244.10.27:10443\",\"downstream_remote_address\":\"[2001:db8::5]:51000\",\"duration\":\"3\",\"message\":\"GET grafana.hirednoobs.com/ 302 3ms\",\"method\":\"GET\",\"protocol\":\"HTTP/2\",\"response_code\":\"302\",\"response_code_details\":\"ext_authz_denied\",\"response_flags\":\"UAEX,DPE\",\"route_name\":\"httproute/monitoring/grafana/rule/0/match/0/grafana_hirednoobs_com\",\"start_time\":\"2026-10-13T12:00:00.000Z\",\"upstream_host\":\"-\",\"upstream_cluster\":\"-\",\"x-envoy-upstream-service-time\":\"7\",\"user-agent\":\"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1\",\"x-envoy-origin-path\":\"/\",\"x-forwarded-for\":\"203.0.113.9,2001:db8::5\",\"x-request-id\":\"aa\"}",
+            "message": "{\":authority\":\"Grafana.HIREDNOOBS.com:443x\",\"bytes_received\":\"0\",\"bytes_sent\":\"0\",\"downstream_local_address\":\"10.244.10.27:10443\",\"downstream_remote_address\":\"[2001:db8::5]:51000\",\"duration\":\"3\",\"message\":\"GET grafana.hirednoobs.com/ 302 3ms\",\"method\":\"GET\",\"protocol\":\"HTTP/2\",\"response_code\":\"302\",\"response_code_details\":\"ext_authz_denied\",\"response_flags\":\"UAEX,DPE\",\"route_name\":\"httproute/monitoring/grafana/rule/0/match/0/grafana_hirednoobs_com\",\"start_time\":\"2026-10-13T12:00:00.000Z\",\"upstream_host\":\"-\",\"upstream_cluster\":\"-\",\"x-envoy-upstream-service-time\":\"7\",\"user-agent\":\"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1\",\"x-envoy-origin-path\":\"/\",\"x-forwarded-for\":\"203.0.113.9,2001:db8::5\",\"x-request-id\":\"aa\"}",
             "timestamp": t'2026-10-13T12:00:00.004Z',
             "stream": "stdout",
             "kubernetes": {"pod_namespace": "envoy-gateway", "pod_name": "envoy-public-1", "container_name": "envoy"}
@@ -100,6 +100,7 @@ tests:
           - type: vrl
             source: |
               assert_eq!(._msg, "GET grafana.hirednoobs.com/ 302 3ms")
+              assert_eq!(."url.domain", "grafana.hirednoobs.com")
               assert_eq!(."event.reason", "ext_authz_denied")
               assert_eq!(."Proxy.ResponseFlags", ["UAEX", "DPE"])
               assert_eq!(."Proxy.UpstreamServiceTime", 7000000)
