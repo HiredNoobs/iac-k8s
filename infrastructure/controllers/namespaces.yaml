@@ -4,12 +4,17 @@
 # the apps come after this one. Lint checks every listed namespace is created here.
 #
 # Each enforces the restricted pod security standard, or says what needs a lower one.
+#
+# Those with volumes are never pruned: deleting a namespace deletes its PVCs, and Longhorn their
+# volumes. Remove one by hand once its data isn't needed.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: advisory-map
   labels:
     pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -17,6 +22,8 @@ metadata:
   name: authelia
   labels:
     pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -68,6 +75,8 @@ metadata:
   name: lldap
   labels:
     pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -75,6 +84,8 @@ metadata:
   name: mealie
   labels:
     pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -82,6 +93,8 @@ metadata:
   name: monitoring
   labels:
     pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -98,6 +111,8 @@ metadata:
   name: opencloud
   labels:
     pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -107,6 +122,8 @@ metadata:
     # Overleaf's image starts as root and drops to www-data itself, service by service, which
     # restricted refuses. MongoDB and Redis meet restricted anyway.
     pod-security.kubernetes.io/enforce: baseline
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -122,6 +139,8 @@ metadata:
   name: rabbitmq
   labels:
     pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -129,6 +148,8 @@ metadata:
   name: redis
   labels:
     pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -143,6 +164,8 @@ metadata:
   name: vaultwarden
   labels:
     pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: v1
 kind: Namespace
@@ -151,3 +174,5 @@ metadata:
   labels:
     # The collector reads the nodes' log files (hostPath), which baseline refuses.
     pod-security.kubernetes.io/enforce: privileged
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
