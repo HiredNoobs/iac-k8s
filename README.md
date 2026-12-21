@@ -21,7 +21,7 @@ The ``flux`` CLI on the management VM (installed by tools-bin's ``context-setup`
 | ``clusters/<cluster>/apps.yaml`` | ``apps`` (``apps/<cluster>``), once the infrastructure is ready; Ready when everything it applies is. ``rabbitmq-topology`` (``apps/base/rabbitmq/topology``), RabbitMQ's users and permissions, once the operators are ready, retrying until ``apps``' ExternalSecrets have created their Secrets (the Topology Operator's webhook rejects them until then). |
 | ``infrastructure/controllers/`` | Cluster controllers: Cilium (the network), ESO, Reloader, cert-manager, kube-vip, Envoy Gateway, Longhorn, metrics-server, kubelet-serving-cert-approver. |
 | ``infrastructure/operators/`` | Controllers whose manifests need the other controllers' CRDs (cert-manager Certificates for their webhooks): RabbitMQ's Topology Operator. |
-| ``infrastructure/configs/`` | Cluster-wide config: the admission policies, CoreDNS' disruption budget, and config using the controllers' CRDs (ClusterSecretStore, ClusterIssuer, StorageClasses, the Gateway, the controllers' network policies). |
+| ``infrastructure/configs/`` | Cluster-wide config: the admission policies, CoreDNS' disruption budget, and config using the controllers' CRDs (ClusterSecretStore, ClusterIssuer, Longhorn's backups, the Gateway, the controllers' network policies). |
 | ``apps/base/<app>/`` | One app: namespace, HelmRelease or manifests, ExternalSecret. |
 | ``apps/<cluster>/`` | The apps a cluster runs. |
 
