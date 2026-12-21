@@ -436,6 +436,52 @@ kind = "container"
 releases = "registry:docker.io/hkotel/mealie"
 
 [[software]]
+query = 'kube_pod_container_info{image_spec=~"(.*/)?sharelatex/sharelatex:.*"}'
+vendor = "overleaf"
+product = "overleaf"
+version_label = "image_spec"
+version_regex = ':v?([0-9][^@]*)'
+target_labels = ["namespace", "container"]
+kind = "container"
+releases = "registry:docker.io/sharelatex/sharelatex"
+
+[[software]]
+query = 'kube_pod_container_info{image_spec=~"(.*/)?mongo:.*"}'
+vendor = "MongoDB"
+product = "MongoDB Server"
+version_label = "image_spec"
+version_regex = ':v?([0-9][^@]*)'
+target_labels = ["namespace", "container"]
+kind = "container"
+releases = "registry:docker.io/mongo"
+
+# Its Go module's advisories give OpenCloud's own versions, as the image's tag does. Those of
+# opencloud-eu/reva and opencloud-eu/web give the versions of the reva and web it bundles, which the
+# tag doesn't say, so they aren't mapped.
+[[software]]
+query = 'kube_pod_container_info{image_spec=~"(.*/)?opencloudeu/opencloud-rolling:.*"}'
+vendor = "opencloud-eu"
+product = "opencloud"
+ecosystem = "Go"
+package = "github.com/opencloud-eu/opencloud"
+version_label = "image_spec"
+version_regex = ':v?([0-9][^@]*)'
+target_labels = ["namespace", "container"]
+kind = "container"
+releases = "registry:docker.io/opencloudeu/opencloud-rolling"
+
+[[software]]
+query = 'kube_pod_container_info{image_spec=~"(.*/)?collabora/code:.*"}'
+vendor = "CollaboraOnline"
+product = "online"
+version_label = "image_spec"
+version_regex = ':v?([0-9][^@]*)'
+target_labels = ["namespace", "container"]
+kind = "container"
+releases = "registry:docker.io/collabora/code"
+release_regex = '^(\d+(?:\.\d+){4})$'
+
+[[software]]
 query = 'kube_pod_container_info{image_spec=~"(.*/)?gethomepage/homepage:.*"}'
 vendor = "gethomepage"
 product = "homepage"
