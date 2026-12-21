@@ -1,5 +1,5 @@
-# Pi-hole's settings as FTLCONF_ env vars, so they're read only in the web UI. A change rolls
-# the pods (the name gets a hash). https://docs.pi-hole.net/docker/configuration/
+# Pi-hole's settings as FTLCONF_ env vars, so they're read only in the web UI. Reloader rolls
+# the pods when they change. https://docs.pi-hole.net/docker/configuration/
 apiVersion: v1
 kind: ConfigMap
 metadata:
