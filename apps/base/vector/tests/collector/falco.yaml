@@ -1,6 +1,6 @@
 # Unit tests for config/collector/falco.yaml.
 tests:
-  - name: "Falco alerts, ECS fields: a shell, a connection with the parent process, a connection's descriptor (not a file), a file with fd.type, a path without it, a critical with a sub-technique and a two-word tactic"
+  - name: "Falco alerts, ECS fields: a shell, a connection with the parent process, a connection's descriptor (not a file), a file with fd.type, a path without it, a critical with a sub-technique and a tactic ATT&CK calls something else"
     inputs:
       - insert_at: pods
         type: vrl
@@ -160,7 +160,7 @@ tests:
               assert_eq!(."rule.name", "Drop and execute new binary in container")
               assert_eq!(."log.level", "critical")
               assert_eq!(."event.severity", 99)
-              assert_eq!(."threat.tactic.name", "Defense Evasion")
+              assert_eq!(."threat.tactic.name", "Stealth")
               assert_eq!(."threat.tactic.id", "TA0005")
               assert_eq!(."threat.technique.id", "T1036")
               assert_eq!(."threat.technique.subtechnique.id", "T1036.005")

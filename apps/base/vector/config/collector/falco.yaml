@@ -32,9 +32,10 @@ transforms:
         # Elastic's numbers for Falco's priorities.
         severity = get!({"emergency": 99, "alert": 99, "critical": 99, "error": 73, "warning": 47, "notice": 47, "informational": 21, "debug": 21}, [p])
         if severity != null { ."event.severity" = severity }
-        # From the rule's tags. ATT&CK: mitre_<tactic> tags as the tactic's name and id, T<id> as
-        # the technique and T<id>.<sub> as the sub-technique (and its technique). What kind of
-        # event: ECS categories, as many as it has (container and host say where, not what).
+        # From the rule's tags. ATT&CK: mitre_<tactic> tags as the tactic's name and id (Falco's
+        # defense_evasion is ATT&CK's Stealth), T<id> as the technique and T<id>.<sub> as the
+        # sub-technique (and its technique). What kind of event: ECS categories, as many as it has
+        # (container and host say where, not what).
         tactics = {
           "reconnaissance": ["Reconnaissance", "TA0043"],
           "resource_development": ["Resource Development", "TA0042"],
@@ -42,7 +43,7 @@ transforms:
           "execution": ["Execution", "TA0002"],
           "persistence": ["Persistence", "TA0003"],
           "privilege_escalation": ["Privilege Escalation", "TA0004"],
-          "defense_evasion": ["Defense Evasion", "TA0005"],
+          "defense_evasion": ["Stealth", "TA0005"],
           "credential_access": ["Credential Access", "TA0006"],
           "discovery": ["Discovery", "TA0007"],
           "lateral_movement": ["Lateral Movement", "TA0008"],
