@@ -39,8 +39,8 @@ webauthn:
   display_name: 'hirednoobs.com'
 
 authentication_backend:
-  # The authelia user is in lldap_strict_readonly, so it can't change passwords. They're reset in
-  # LLDAP's UI (lldap.hirednoobs.com) instead.
+  # The authelia user is in lldap_strict_readonly, so it can't change passwords. Change them in
+  # Vault (production/lldap) instead: LLDAP's bootstrap resets each user's to Vault's every hour.
   password_reset:
     disable: true
   ldap:

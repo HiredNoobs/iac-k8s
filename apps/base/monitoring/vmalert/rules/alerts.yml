@@ -182,7 +182,8 @@ groups:
           summary: Host swap is filling up (instance {{ $labels.instance }})
           description: "Swap is filling up (>80%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-      # Only the management VMs, their node_exporter has --collector.systemd (iac-homelab). Talos has no systemd.
+      # Only the prx-999 VMs and the Proxmox hosts: iac-homelab runs their node_exporter with
+      # --collector.systemd. Talos has no systemd.
       - alert: HostSystemdServiceCrashed
         expr: '(node_systemd_unit_state{state="failed"} == 1)'
         for: 0m

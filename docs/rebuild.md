@@ -19,9 +19,9 @@ Flux takes the release over on its first reconcile: ``helm history cilium -n kub
 
 1. Bootstrap, as in [Flux](flux.md#bootstrap). It also has to be run again for a rebuilt git VM.
 2. Straight away, before the infrastructure is ready (Longhorn and the rest take a few minutes): ``flux suspend kustomization apps``. The apps would otherwise start on new, empty volumes.
-3. Wait for the infrastructure: ``flux get kustomizations`` shows ``infra-controllers`` and ``infra-configs`` Ready. ``infra-operators`` fails until the apps are resumed: the topology operator's access is in ``rabbitmq``, the app's namespace. ``kubectl -n longhorn-system get secret longhorn-backup`` exists (ESO, from ``production/longhorn``), and Longhorn's UI (Settings > Backup Target) shows the NAS share available.
+3. Wait for the infrastructure: ``flux get kustomizations`` shows ``infra-controllers``, ``infra-configs``, and ``infra-operators`` Ready. ``rabbitmq-topology`` fails until the apps are resumed: its users' Secrets come with them. ``kubectl -n longhorn-system get secret longhorn-backup`` exists (ESO, from ``production/longhorn``), and Longhorn's UI (Settings > Backup Target) shows the NAS share available.
 4. Restore the volumes (below).
-5. ``flux resume kustomization apps``. The StatefulSets find their restored PVCs by name, and ``apps`` is Ready once they and everything else are up. ``infra-operators`` applies once ``rabbitmq`` exists, and ``rabbitmq-topology`` once ``infra-operators`` is Ready and ``apps`` has created its users' Secrets.
+5. ``flux resume kustomization apps``. The StatefulSets find their restored PVCs by name, and ``apps`` is Ready once they and everything else are up. ``rabbitmq-topology`` applies once ``apps`` has created its users' Secrets.
 
 ## Volumes
 
@@ -62,7 +62,8 @@ Under ``labv2/`` (kv v2), what each ExternalSecret reads. Where an ExternalSecre
 | ``production/opencloud`` | OpenCloud | ``OC_SYSTEM_USER_ID``, ``OC_SERVICE_ACCOUNT_ID``, ``GRAPH_APPLICATION_ID``, ``STORAGE_USERS_MOUNT_ID``, ``OC_JWT_SECRET``, ``OC_TRANSFER_SECRET``, ``OC_URL_SIGNING_SECRET``, ``OC_MACHINE_AUTH_API_KEY``, ``OC_SYSTEM_USER_API_KEY``, ``OC_SERVICE_ACCOUNT_SECRET``, ``IDM_SVC_PASSWORD``, ``IDM_REVASVC_PASSWORD``, ``IDM_IDPSVC_PASSWORD``, ``COLLABORATION_WOPI_SECRET`` |
 | ``production/collabora`` | Collabora | ``PROOF_KEY`` |
 | ``production/homepage`` | Homepage's widgets | ``HOMEPAGE_VAR_*`` (the ones ``apps/base/homepage/config/services.yaml`` uses) |
-| ``production/pihole`` | Pi-hole | ``PIHOLE_WEB_ADMIN_PASS``, ``PIHOLE_API_APP_PWHASH`` |
+| ``production/pihole`` | Pi-hole | ``PIHOLE_WEB_ADMIN_PASS``, ``PIHOLE_API_APP_PWHASH``, ``ABUSECH_AUTH_KEY`` |
+| ``production/vector`` | Vector's aggregator, for its threat intel | ``ABUSECH_AUTH_KEY`` |
 | ``production/redis`` | Redis, the redis-ca ClusterIssuer | ``REDIS_ADMIN_PASSWORD``, ``REDIS_REPLICA_PASSWORD``, ``REDIS_SENTINEL_PASSWORD``, ``REDIS_EXPORTER_PASSWORD``, ``ca.crt``, ``ca.key`` |
 | ``production/rabbitmq`` | RabbitMQ, its Topology Operator, the rabbitmq-ca ClusterIssuer | ``RABBITMQ_DEFAULT_USER``, ``RABBITMQ_DEFAULT_PASS``, ``RABBITMQ_ERLANG_COOKIE``, ``ca.crt``, ``ca.key`` |
 | ``production/contentbot`` | contentbot, its Redis and RabbitMQ users | ``CYTUBE_USER``, ``CYTUBE_PASS``, ``REDIS_PASSWORD``, ``RABBITMQ_PASSWORD`` |
