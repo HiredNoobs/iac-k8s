@@ -1,7 +1,7 @@
 # Log collection: Vector (apps/base/vector), from its own metrics (vmagent's pods job), and the
-# log sources, from vmalert-logs' line counts. A log that doesn't reach VictoriaLogs is one no log
-# alert can see. Lines it couldn't parse are stored and alerted on from VictoriaLogs
-# (vmalert-logs' LogPipelineErrors).
+# log sources, from their line counts. A log that doesn't reach VictoriaLogs is one no log alert
+# can see. Lines Vector couldn't parse are stored and alerted on from VictoriaLogs (vmalert-logs'
+# LogPipelineErrors).
 groups:
   - name: Vector
     interval: 60s
@@ -49,23 +49,30 @@ groups:
           summary: Vector's buffer is dropping logs ({{ $labels.pod }})
           description: "{{ $labels.component_id }}'s buffer on {{ $labels.pod }} is full and dropped {{ $value | humanize }} lines in 15 minutes: they never got to where it sends."
 
-  # Log sources from vmalert-logs' log-sources group (vmalert-logs/rules/vector.yml). Lines that
-  # never arrive can't fire a log alert, so a sender that stops looks like nothing happening.
+  # Lines that never arrive can't fire a log alert, so a sender that stops looks like nothing
+  # happening. log_source_lines is each source's lines in 5 minutes, with no sample when there
+  # were none. vmalert-logs records it from the stored lines (vmalert-logs/rules/vector.yml).
   - name: Log sources
     interval: 60s
     rules:
-      # lag() is the time since the source's last 5 minutes with lines, within the day: the alert
-      # stops once a source has been silent for a whole day. The router logs constantly; the rest
-      # can be quiet for an hour.
+      # Except the Gateway's access log, counted as the collectors read it: the blackbox probes
+      # keep it going, but aren't stored (envoy_kept, apps/base/vector/config/collector/envoy.yaml).
+      # All the nodes together, as Envoy's pods move between them.
+      - record: log_source_lines
+        expr: 'sum(increase(vector_component_received_events_total{job="vector", component_id="envoy"}[5m])) > 0'
+        labels:
+          dataset: envoy.access
+
+      # lag() is the time since the source's last sample, within the day: the alert stops once a
+      # source has been silent for a whole day. The router and the Gateway log constantly; the
+      # rest can be quiet for an hour.
       - alert: LogSourceSilent
         expr: |
-          lag(log_source_lines{dataset="syslog.log"}[1d]) > 1800
+          lag(log_source_lines{dataset=~"syslog.log|envoy.access"}[1d]) > 1800
           or
-          lag(log_source_lines{dataset!="syslog.log"}[1d]) > 2 * 3600
-          or
-          lag(log_dataset_lines[1d]) > 3600
+          lag(log_source_lines{dataset!~"syslog.log|envoy.access"}[1d]) > 2 * 3600
         labels:
           severity: warning
         annotations:
           summary: "No {{ $labels.dataset }} lines{{ if $labels.host }} from {{ $labels.host }}{{ end }} for {{ $value | humanizeDuration }}"
-          description: "Nothing has arrived from this source, so its log alerts can't fire. syslog.log: the router stopped sending (its syslog settings) or rsyslog is down. journald.log: the host's rsyslog forwarding (Proxmox) or its Vector (the prx-999 VMs). talos.log, kubernetes.audit: that node's Vector collector. vault.audit: the Vault VM's Vector. envoy.access: the Gateway or the collectors. The Log pipeline dashboard shows each source's rate."
+          description: "Nothing has arrived from this source, so its log alerts can't fire. syslog.log: the router stopped sending (its syslog settings) or rsyslog is down. journald.log: the host's rsyslog forwarding (Proxmox) or its Vector (the prx-999 VMs). talos.log, kubernetes.audit: that node's Vector collector. vault.audit: the Vault VM's Vector. envoy.access: the Gateway or the collectors. How long each source has been silent, now and before, in vmui: lag(log_source_lines[1d])."

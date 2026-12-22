@@ -64,8 +64,8 @@ groups:
   # (vmalert/rules/logging.yml): a series only for a source that sent something. Only sources that
   # are never quiet for long: the router's syslog (other devices send now and then), the Proxmox
   # hosts' and VMs' journals, Talos, the control planes' audit logs, Vault's audit log (External
-  # Secrets' reads). Per host, except the Gateway's access log (the blackbox probes), whose Envoy
-  # pods move between nodes.
+  # Secrets' reads). The Gateway's access log is counted in logging.yml, as most of it isn't
+  # stored.
   - name: log-sources
     type: vlogs
     interval: 5m
@@ -76,8 +76,3 @@ groups:
           or (event.dataset:="syslog.log" host.ip:="192.168.111.1"))
           | copy event.dataset as dataset, host.hostname as host
           | stats by (dataset, host) count() as lines
-      - record: log_dataset_lines
-        expr: >-
-          event.dataset:in("envoy.access")
-          | copy event.dataset as dataset
-          | stats by (dataset) count() as lines
