@@ -1,7 +1,7 @@
 {
   "uid": "homelab-overview",
   "title": "Homelab overview",
-  "description": "Single pane of glass...",
+  "description": "The one-minute check that everything works, then the platform at a glance: alerts, nodes, storage, the Gateway, DNS and logs. A tile with a dashboard behind it links there.",
   "tags": [
     "overview"
   ],
@@ -38,7 +38,7 @@
       "type": "stat",
       "title": "Firing alerts",
       "id": 2,
-      "description": "Alerts firing in vmalert.\n\nvmalert.hirednoobs.com/vmalert/alerts, or CLI: `kubectl -n monitoring port-forward svc/vmalert 8880` then `curl -sk https://localhost:8880/api/v1/alerts`",
+      "description": "Alerts firing now, info alerts left out (they're only shown in Grafana). 0 is good.\n\nIn vmui: `ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\", severity!=\"info\"}`, or vmalert.hirednoobs.com/vmalert/alerts",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -56,7 +56,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\"}) or vector(0)",
+          "expr": "count(ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\", severity!=\"info\"}) or vector(0)",
           "instant": true
         }
       ],
@@ -99,9 +99,9 @@
     },
     {
       "type": "stat",
-      "title": "Targets down",
-      "id": 3,
-      "description": "Scrape targets vmagent can't reach (vmagent.hirednoobs.com/targets).\n\nCLI: `kubectl -n monitoring port-forward svc/vmagent 8429` then `curl -sk https://localhost:8429/api/v1/targets`",
+      "title": "Fired (24h)",
+      "id": 34,
+      "description": "Alerts that fired in the last 24 hours, by name, firing now or not. Log alerts resolve after one 5-minute window, so this is where they stay visible. The table under Alerts lists them.\n\nIn vmui: `count by (alertname) (max_over_time(ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\", severity!=\"info\"}[24h]))`",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -110,6 +110,69 @@
         "h": 4,
         "w": 3,
         "x": 3,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(count by (alertname) (max_over_time(ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\", severity!=\"info\"}[24h]))) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Targets down",
+      "id": 3,
+      "description": "Scrape targets vmagent can't reach. 0 is good; TargetDown fires after 5 minutes.\n\nIn vmui: `up == 0`; each target's error: vmagent.hirednoobs.com/targets",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
         "y": 1
       },
       "targets": [
@@ -141,7 +204,13 @@
               }
             ]
           },
-          "mappings": []
+          "mappings": [],
+          "links": [
+            {
+              "title": "vmagent",
+              "url": "/d/G7Z9GzMGz"
+            }
+          ]
         },
         "overrides": []
       },
@@ -164,7 +233,7 @@
       "type": "stat",
       "title": "Pods not ready",
       "id": 4,
-      "description": "Pods Pending, Unknown or Failed.\n\nCLI: `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`",
+      "description": "Pods Pending, Unknown or Failed, except a Job's failed pods: the same pods as KubePodNotReady (which waits 15 minutes). 0 is good.\n\nCLI: `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -172,7 +241,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 6,
+        "x": 9,
         "y": 1
       },
       "targets": [
@@ -182,7 +251,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(kube_pod_status_phase{phase=~\"Pending|Unknown|Failed\"}) or vector(0)",
+          "expr": "sum(kube_pod_status_phase{phase=~\"Pending|Unknown|Failed\"} unless on (namespace, pod) (kube_pod_status_phase{phase=\"Failed\"} == 1 and on (namespace, pod) kube_pod_owner{owner_kind=\"Job\"})) or vector(0)",
           "instant": true
         }
       ],
@@ -204,7 +273,13 @@
               }
             ]
           },
-          "mappings": []
+          "mappings": [],
+          "links": [
+            {
+              "title": "Kubernetes / Views / Global",
+              "url": "/d/k8s_views_global"
+            }
+          ]
         },
         "overrides": []
       },
@@ -235,7 +310,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 9,
+        "x": 12,
         "y": 1
       },
       "targets": [
@@ -302,7 +377,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 12,
+        "x": 15,
         "y": 1
       },
       "targets": [
@@ -334,7 +409,82 @@
               }
             ]
           },
-          "mappings": []
+          "mappings": [],
+          "links": [
+            {
+              "title": "Flux Cluster Stats",
+              "url": "/d/flux-cluster"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Nodes not ready",
+      "id": 35,
+      "description": "Kubernetes nodes whose Ready condition isn't true. 0 is good; KubeNodeNotReady fires after 5 minutes. Expect one at a time during a Talos upgrade.\n\nIn vmui: `kube_node_status_condition{condition=\"Ready\", status=\"true\"} == 0`\n\nCLI: `kubectl get nodes`",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(kube_node_info) - (sum(kube_node_status_condition{condition=\"Ready\", status=\"true\"}) or vector(0))",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "links": [
+            {
+              "title": "Kubernetes / Views / Nodes",
+              "url": "/d/k8s_views_nodes"
+            }
+          ]
         },
         "overrides": []
       },
@@ -365,7 +515,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 15,
+        "x": 21,
         "y": 1
       },
       "targets": [
@@ -376,6 +526,217 @@
             "uid": "prometheus"
           },
           "expr": "count(longhorn_volume_robustness{state=~\"degraded|faulted\"} == 1) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "links": [
+            {
+              "title": "Longhorn",
+              "url": "/d/2BCgsldGz"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Next cert expiry",
+      "id": 9,
+      "description": "The soonest any cert-manager Certificate expires. Renewal starts 30 days before.\n\nCLI: `kubectl get certificates -A`, then `kubectl -n <ns> describe certificate <name>`",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min(certmanager_certificate_expiration_timestamp_seconds) - time()",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1209600
+              },
+              {
+                "color": "green",
+                "value": 1814400
+              }
+            ]
+          },
+          "mappings": [],
+          "links": [
+            {
+              "title": "cert-manager",
+              "url": "/d/cdhrcds8aosg0c"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Log sources silent",
+      "id": 36,
+      "description": "Log sources that stopped sending: the router's syslog, a host's journal, a node's Talos or audit log, Vault's audit log, the Gateway's access log (LogSourceSilent). Their log alerts can't fire while silent. 0 is good.\n\nIn vmui: `lag(log_source_lines[1d])` (seconds since each source's last lines)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(ALERTS{alertname=\"LogSourceSilent\", alertstate=\"firing\"}) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "links": [
+            {
+              "title": "Log pipeline",
+              "url": "/d/log-pipeline"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Falco not running",
+      "id": 37,
+      "description": "Nodes without a Falco sensor processing events: nothing watches that node's syscalls. 0 is good.\n\nIn vmui: `sum by (pod) (rate(falcosecurity_scap_n_evts_total{job=\"falco\"}[5m]))`\n\nCLI: `kubectl -n falco get pods -o wide`",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
+        "y": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(kube_node_info) - (count(sum by (pod) (rate(falcosecurity_scap_n_evts_total{job=\"falco\"}[5m])) > 0) or vector(0))",
           "instant": true
         }
       ],
@@ -428,8 +789,8 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 18,
-        "y": 1
+        "x": 9,
+        "y": 5
       },
       "targets": [
         {
@@ -464,7 +825,13 @@
               }
             ]
           },
-          "mappings": []
+          "mappings": [],
+          "links": [
+            {
+              "title": "Longhorn",
+              "url": "/d/2BCgsldGz"
+            }
+          ]
         },
         "overrides": []
       },
@@ -485,18 +852,18 @@
     },
     {
       "type": "stat",
-      "title": "Next cert expiry",
-      "id": 9,
-      "description": "The soonest any cert-manager Certificate expires. Renewal starts 30 days before.\n\nCLI: `kubectl get certificates -A`, then `kubectl -n <ns> describe certificate <name>`",
+      "title": "prx-999 backups",
+      "id": 38,
+      "description": "Time since each prx-999 backup timer last ran: Vault's snapshot and Forgejo's dump (daily, red after 26 hours), the Terraform state export (red after 2 hours), as BackupTimerLate. A timer that ran but whose service failed is HostSystemdServiceCrashed.\n\nIn vmui: `time() - node_systemd_timer_last_trigger_seconds{name=~\".*backup.timer|terraform-state-export.timer\"}`\n\nCLI (on the VM): `systemctl list-timers`, `journalctl -u vault-backup`",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 21,
-        "y": 1
+        "w": 12,
+        "x": 12,
+        "y": 5
       },
       "targets": [
         {
@@ -505,8 +872,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "min(certmanager_certificate_expiration_timestamp_seconds) - time()",
-          "instant": true
+          "expr": "time() - node_systemd_timer_last_trigger_seconds{job=\"node\", name=~\"vault-backup.timer|forgejo-backup.timer|terraform-state-export.timer\"}",
+          "instant": true,
+          "legendFormat": "{{name}}"
         }
       ],
       "fieldConfig": {
@@ -518,28 +886,49 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "green",
                 "value": null
               },
               {
-                "color": "orange",
-                "value": 1209600
-              },
-              {
-                "color": "green",
-                "value": 1814400
+                "color": "red",
+                "value": 93600
               }
             ]
           },
           "mappings": []
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "terraform-state-export.timer"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 7200
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "center",
-        "textMode": "value",
+        "textMode": "value_and_name",
         "orientation": "auto",
         "reduceOptions": {
           "calcs": [
@@ -559,7 +948,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 5
+        "y": 9
       },
       "panels": []
     },
@@ -573,9 +962,9 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 24,
+        "w": 12,
         "x": 0,
-        "y": 6
+        "y": 10
       },
       "targets": [
         {
@@ -586,7 +975,7 @@
           },
           "instant": true,
           "format": "table",
-          "expr": "ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\"}"
+          "expr": "ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\", severity!=\"info\"}"
         }
       ],
       "transformations": [
@@ -661,7 +1050,144 @@
           "fields": ""
         }
       },
-      "description": "One row per firing alert; Firing alerts, above, has the CLI."
+      "description": "One row per alert firing now, info alerts left out. Firing alerts, above, has the query."
+    },
+    {
+      "type": "table",
+      "title": "Fired (24h)",
+      "id": 39,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "format": "table",
+          "expr": "count by (alertname, severity) (max_over_time(ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\", severity!=\"info\"}[24h]))"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "format": "table",
+          "expr": "1000 * max by (alertname, severity) (max_over_time(timestamp(ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\", severity!=\"info\"})[24h:1m]))"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "severity": 0,
+              "alertname": 1,
+              "Value #A": 2,
+              "Value #B": 3
+            },
+            "renameByName": {
+              "Value #A": "Series",
+              "Value #B": "Last fired"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Last fired",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "severity"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "color": "red",
+                        "index": 0
+                      },
+                      "warning": {
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "info": {
+                        "color": "blue",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last fired"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "description": "Each alert that fired in the last 24 hours, firing now or not: how many of its series fired and when it last did. Log alerts resolve after one 5-minute window, so this is their trace. Metrics keep 7 days.\n\nIn vmui: `count by (alertname, severity) (max_over_time(ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\", severity!=\"info\"}[24h]))`"
     },
     {
       "type": "row",
@@ -672,7 +1198,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 12
+        "y": 16
       },
       "panels": []
     },
@@ -680,7 +1206,7 @@
       "type": "timeseries",
       "title": "CPU",
       "id": 13,
-      "description": "Busy CPU per node.\n\nCLI: `talosctl -n <node IP> dashboard` (Talos nodes; no `kubectl top`, metrics-server isn't installed)",
+      "description": "Busy CPU per machine: the Kubernetes nodes, the prx-999 VMs and the Proxmox hosts. HostHighCpuLoad fires above 80% for 10 minutes.\n\nIn vmui: `100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))`\n\nCLI: `kubectl top nodes` (Kubernetes nodes)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -689,7 +1215,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 13
+        "y": 17
       },
       "targets": [
         {
@@ -713,7 +1239,13 @@
             "spanNulls": true
           },
           "min": 0,
-          "max": 100
+          "max": 100,
+          "links": [
+            {
+              "title": "Node Exporter Full",
+              "url": "/d/rYdddlPWk"
+            }
+          ]
         },
         "overrides": []
       },
@@ -733,7 +1265,7 @@
       "type": "timeseries",
       "title": "Memory",
       "id": 14,
-      "description": "Memory in use per node (cache excluded).\n\nCLI: `talosctl -n <node IP> dashboard` (Talos nodes; no `kubectl top`, metrics-server isn't installed)",
+      "description": "Memory in use per machine (cache excluded). The Proxmox hosts count ZFS's ARC as used, so they look fuller than they are.\n\nIn vmui: `100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)`\n\nCLI: `kubectl top nodes` (Kubernetes nodes)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -742,7 +1274,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 13
+        "y": 17
       },
       "targets": [
         {
@@ -766,7 +1298,13 @@
             "spanNulls": true
           },
           "min": 0,
-          "max": 100
+          "max": 100,
+          "links": [
+            {
+              "title": "Node Exporter Full",
+              "url": "/d/rYdddlPWk"
+            }
+          ]
         },
         "overrides": []
       },
@@ -795,7 +1333,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 13
+        "y": 17
       },
       "targets": [
         {
@@ -831,7 +1369,13 @@
                 "value": 90
               }
             ]
-          }
+          },
+          "links": [
+            {
+              "title": "Node Exporter Full",
+              "url": "/d/rYdddlPWk"
+            }
+          ]
         },
         "overrides": []
       },
@@ -860,7 +1404,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 25
       },
       "panels": []
     },
@@ -877,7 +1421,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 22
+        "y": 26
       },
       "targets": [
         {
@@ -937,7 +1481,7 @@
       "type": "bargauge",
       "title": "Longhorn disks",
       "id": 18,
-      "description": "Longhorn's disk on each node (replicas of every volume).\n\nLonghorn UI: `kubectl -n longhorn-system port-forward svc/longhorn-frontend 8080:80`, then http://localhost:8080 -> Node",
+      "description": "Longhorn's disk on each node, which holds replicas of every volume. LonghornDiskAlmostFull fires above 85% for 15 minutes.\n\nIn vmui: `100 * longhorn_disk_usage_bytes / longhorn_disk_capacity_bytes`\n\nCLI: `kubectl -n longhorn-system get nodes.longhorn.io -o yaml` (diskStatus)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -946,7 +1490,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 22
+        "y": 26
       },
       "targets": [
         {
@@ -982,7 +1526,13 @@
                 "value": 85
               }
             ]
-          }
+          },
+          "links": [
+            {
+              "title": "Longhorn",
+              "url": "/d/2BCgsldGz"
+            }
+          ]
         },
         "overrides": []
       },
@@ -1011,7 +1561,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 35
       },
       "panels": []
     },
@@ -1019,7 +1569,7 @@
       "type": "timeseries",
       "title": "Requests by status",
       "id": 20,
-      "description": "Requests through the Gateway to the backends, by status class.\n\nLogs: `kubectl -n envoy-gateway logs -l gateway.envoyproxy.io/owning-gateway-name=public -c envoy --tail=50`, or in VictoriaLogs: `kubernetes.namespace:envoy-gateway kubernetes.container.name:envoy`",
+      "description": "Requests through the Gateway to the backends, by status class. 5xx is the backends failing (GatewayBackendErrors).\n\nIn vmui: `sum by (envoy_response_code_class) (rate(envoy_cluster_upstream_rq_xx[5m]))`\n\nIn VictoriaLogs: `{event.dataset=\"envoy.access\"} http.response.status_code:>=500 | stats by (url.domain) count()`",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1028,7 +1578,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 32
+        "y": 36
       },
       "targets": [
         {
@@ -1084,7 +1634,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 32
+        "y": 36
       },
       "targets": [
         {
@@ -1132,7 +1682,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 40
+        "y": 44
       },
       "panels": []
     },
@@ -1149,7 +1699,7 @@
         "h": 4,
         "w": 3,
         "x": 0,
-        "y": 41
+        "y": 45
       },
       "targets": [
         {
@@ -1180,7 +1730,13 @@
               }
             ]
           },
-          "mappings": []
+          "mappings": [],
+          "links": [
+            {
+              "title": "Blackbox",
+              "url": "/d/NEzutrbMk"
+            }
+          ]
         },
         "overrides": []
       },
@@ -1212,7 +1768,7 @@
         "h": 4,
         "w": 6,
         "x": 3,
-        "y": 41
+        "y": 45
       },
       "targets": [
         {
@@ -1288,7 +1844,7 @@
         "h": 4,
         "w": 6,
         "x": 9,
-        "y": 41
+        "y": 45
       },
       "targets": [
         {
@@ -1364,7 +1920,7 @@
         "h": 4,
         "w": 3,
         "x": 15,
-        "y": 41
+        "y": 45
       },
       "targets": [
         {
@@ -1440,7 +1996,7 @@
         "h": 4,
         "w": 3,
         "x": 18,
-        "y": 41
+        "y": 45
       },
       "targets": [
         {
@@ -1503,7 +2059,7 @@
         "h": 4,
         "w": 3,
         "x": 21,
-        "y": 41
+        "y": 45
       },
       "targets": [
         {
@@ -1562,7 +2118,7 @@
         "h": 7,
         "w": 7,
         "x": 0,
-        "y": 45
+        "y": 49
       },
       "targets": [
         {
@@ -1624,7 +2180,7 @@
         "h": 7,
         "w": 17,
         "x": 7,
-        "y": 45
+        "y": 49
       },
       "targets": [
         {
@@ -1672,7 +2228,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 52
+        "y": 56
       },
       "panels": []
     },
@@ -1680,7 +2236,7 @@
       "type": "timeseries",
       "title": "Syslog events per second",
       "id": 23,
-      "description": "Syslog received by rsyslog (rsyslog.hirednoobs.com) per sending host (the hostname in the message; host.ip is the address it came from).\n\nIn VictoriaLogs: `{event.dataset=\"syslog.log\"} host.hostname:<host>`. Test the path: `logger -n 192.168.111.104 -P 514 -d test`",
+      "description": "Syslog received by rsyslog (rsyslog.hirednoobs.com) per sending host (the hostname in the message; host.ip is the address it came from). A host's line dropping to zero means it stopped sending: LogSourceSilent fires after 30 minutes for the router.\n\nIn VictoriaLogs: `{event.dataset=\"syslog.log\"} host.hostname:<host>`. Test the path: `logger -n 192.168.111.104 -P 514 -d test`",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -1689,7 +2245,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 53
+        "y": 57
       },
       "targets": [
         {
@@ -1746,7 +2302,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 53
+        "y": 57
       },
       "targets": [
         {
