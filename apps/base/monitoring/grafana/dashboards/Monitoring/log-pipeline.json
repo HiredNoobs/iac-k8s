@@ -1,7 +1,7 @@
 {
   "uid": "log-pipeline",
   "title": "Log pipeline",
-  "description": "What Vector (apps/base/vector) made of the pod logs: lines it couldn't parse (event.kind pipeline_error) and which sources have no parser of their own (tags generic).",
+  "description": "What reaches VictoriaLogs, how late, and what Vector (apps/base/vector) made of it: lines it couldn't parse (event.kind pipeline_error) and which pods have no parser of their own (tags generic). Dataset filters every panel but Events/s, Events/s by source, and the buffers, which count all the lines.",
   "tags": [
     "logs"
   ],
@@ -15,7 +15,38 @@
   "timezone": "browser",
   "schemaVersion": 39,
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "query",
+        "name": "dataset",
+        "label": "Dataset",
+        "description": "event.dataset: the datasets with lines in the time range.",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victorialogs"
+        },
+        "query": {
+          "refId": "dataset",
+          "type": "fieldValue",
+          "field": "event.dataset",
+          "query": "*"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0
+      }
+    ]
   },
   "annotations": {
     "list": []
@@ -119,7 +150,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "_time:$__range event.ingested:* | math (event.ingested - _time) / 1e9 as delay | stats quantile(0.5, delay) as delay",
+          "expr": "_time:$__range event.ingested:* event.dataset:in($dataset) | math (event.ingested - _time) / 1e9 as delay | stats quantile(0.5, delay) as delay",
           "queryType": "stats"
         }
       ],
@@ -179,7 +210,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "_time:$__range event.ingested:* | math (event.ingested - _time) / 1e9 as delay | stats quantile(0.95, delay) as delay",
+          "expr": "_time:$__range event.ingested:* event.dataset:in($dataset) | math (event.ingested - _time) / 1e9 as delay | stats quantile(0.95, delay) as delay",
           "queryType": "stats"
         }
       ],
@@ -243,7 +274,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "_time:$__range event.ingested:* | math (event.ingested - _time) / 1e9 as delay | stats count() if (delay:>60) as late, count() as lines | math late / lines * 100 as late | fields late",
+          "expr": "_time:$__range event.ingested:* event.dataset:in($dataset) | math (event.ingested - _time) / 1e9 as delay | stats count() if (delay:>60) as late, count() as lines | math late / lines * 100 as late | fields late",
           "queryType": "stats"
         }
       ],
@@ -345,6 +376,64 @@
     },
     {
       "type": "timeseries",
+      "title": "Silence by source",
+      "id": 22,
+      "description": "Time since each log source last sent something, for the sources that are never quiet for long. A line that climbs and drops is a source with gaps; up to 5 minutes is normal. LogSourceSilent fires above 30 minutes for the router (syslog.log) and the Gateway (envoy.access), and above 2 hours for the others. A source leaves the chart after a day of silence. Metrics keep 7 days.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "lag(log_source_lines{dataset=~\"$dataset\"}[1d])",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{dataset}} {{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Events/s by dataset prefix",
       "id": 21,
       "description": "Lines per second. By the part of event.dataset before the dot: the app for parsed logs (talos, envoy, vault), the namespace for other pods.",
@@ -356,7 +445,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 13
+        "y": 21
       },
       "targets": [
         {
@@ -366,7 +455,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "event.dataset:* | extract_regexp \"^(?P<prefix>[^.]+)\" from event.dataset | stats by (prefix) rate() as eps",
+          "expr": "event.dataset:* event.dataset:in($dataset) | extract_regexp \"^(?P<prefix>[^.]+)\" from event.dataset | stats by (prefix) rate() as eps",
           "queryType": "statsRange",
           "legendFormat": "{{prefix}}"
         }
@@ -409,7 +498,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 13
+        "y": 21
       },
       "targets": [
         {
@@ -463,7 +552,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 21
+        "y": 29
       },
       "targets": [
         {
@@ -473,7 +562,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "event.ingested:* | math (event.ingested - _time) / 1e9 as delay | extract_regexp \"^(?P<prefix>[^.]+)\" from event.dataset | stats by (prefix) avg(delay) as delay",
+          "expr": "event.ingested:* event.dataset:in($dataset) | math (event.ingested - _time) / 1e9 as delay | extract_regexp \"^(?P<prefix>[^.]+)\" from event.dataset | stats by (prefix) avg(delay) as delay",
           "queryType": "statsRange",
           "legendFormat": "{{prefix}}"
         }
@@ -516,7 +605,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 21
+        "y": 29
       },
       "targets": [
         {
@@ -526,7 +615,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "event.ingested:* | math (event.ingested - _time) / 1e9 as delay | extract_regexp \"^(?P<prefix>[^.]+)\" from event.dataset | stats by (prefix) quantile(0.95, delay) as delay",
+          "expr": "event.ingested:* event.dataset:in($dataset) | math (event.ingested - _time) / 1e9 as delay | extract_regexp \"^(?P<prefix>[^.]+)\" from event.dataset | stats by (prefix) quantile(0.95, delay) as delay",
           "queryType": "statsRange",
           "legendFormat": "{{prefix}}"
         }
@@ -566,7 +655,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 29
+        "y": 37
       }
     },
     {
@@ -582,7 +671,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 30
+        "y": 38
       },
       "targets": [
         {
@@ -593,7 +682,7 @@
           },
           "editorMode": "code",
           "queryType": "stats",
-          "expr": "_time:$__range {event.kind=\"pipeline_error\"} | count() as lines"
+          "expr": "_time:$__range {event.kind=\"pipeline_error\"} event.dataset:in($dataset) | count() as lines"
         }
       ],
       "fieldConfig": {
@@ -646,7 +735,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 30
+        "y": 38
       },
       "targets": [
         {
@@ -657,7 +746,7 @@
           },
           "editorMode": "code",
           "queryType": "stats",
-          "expr": "_time:$__range {event.kind=\"pipeline_error\"} error.type:=format_mismatch | count() as lines"
+          "expr": "_time:$__range {event.kind=\"pipeline_error\"} error.type:=format_mismatch event.dataset:in($dataset) | count() as lines"
         }
       ],
       "fieldConfig": {
@@ -710,7 +799,7 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 30
+        "y": 38
       },
       "targets": [
         {
@@ -721,7 +810,7 @@
           },
           "editorMode": "code",
           "queryType": "stats",
-          "expr": "_time:$__range {event.kind=\"pipeline_error\"} error.type:=remap_error | count() as lines"
+          "expr": "_time:$__range {event.kind=\"pipeline_error\"} error.type:=remap_error event.dataset:in($dataset) | count() as lines"
         }
       ],
       "fieldConfig": {
@@ -774,7 +863,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 30
+        "y": 38
       },
       "targets": [
         {
@@ -785,7 +874,7 @@
           },
           "editorMode": "code",
           "queryType": "stats",
-          "expr": "_time:$__range {event.kind=\"event\"} kubernetes.namespace:* | stats count() if (tags:generic) as generic, count() as lines | math generic / lines * 100 as share | fields share"
+          "expr": "_time:$__range {event.kind=\"event\"} kubernetes.namespace:* event.dataset:in($dataset) | stats count() if (tags:generic) as generic, count() as lines | math generic / lines * 100 as share | fields share"
         }
       ],
       "fieldConfig": {
@@ -838,7 +927,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 34
+        "y": 42
       },
       "targets": [
         {
@@ -849,7 +938,7 @@
           },
           "editorMode": "code",
           "queryType": "statsRange",
-          "expr": "{event.kind=\"pipeline_error\"} | stats by (event.dataset, error.type) count() as lines",
+          "expr": "{event.kind=\"pipeline_error\"} event.dataset:in($dataset) | stats by (event.dataset, error.type) count() as lines",
           "legendFormat": "{{event.dataset}} {{error.type}}"
         }
       ],
@@ -895,7 +984,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 34
+        "y": 42
       },
       "targets": [
         {
@@ -906,7 +995,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "_time:$__range {event.kind=\"pipeline_error\"} | stats by (event.dataset, error.type, error.message) count() as lines, max(_time) as last | sort by (last desc) | limit 50"
+          "expr": "_time:$__range {event.kind=\"pipeline_error\"} event.dataset:in($dataset) | stats by (event.dataset, error.type, error.message) count() as lines, max(_time) as last | sort by (last desc) | limit 50"
         }
       ],
       "transformations": [
@@ -997,7 +1086,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 42
+        "y": 50
       },
       "targets": [
         {
@@ -1008,7 +1097,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{event.kind=\"pipeline_error\"}",
+          "expr": "{event.kind=\"pipeline_error\"} event.dataset:in($dataset)",
           "maxLines": 200
         }
       ],
@@ -1033,14 +1122,14 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 52
+        "y": 60
       }
     },
     {
       "type": "table",
       "title": "Datasets",
       "id": 10,
-      "description": "Every dataset in the time range: its lines, how many have a level (log.level), are pipeline errors, or are generic (no parser of their own).",
+      "description": "Every dataset in the time range: its lines, how many of them have a level (log.level), are pipeline errors, or are generic (no parser of their own), and when the last one came.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -1049,7 +1138,7 @@
         "h": 12,
         "w": 14,
         "x": 0,
-        "y": 53
+        "y": 61
       },
       "targets": [
         {
@@ -1060,7 +1149,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "_time:$__range event.dataset:* | stats by (event.dataset) count() as lines, count() if (log.level:*) as with_level, count() if (event.kind:=pipeline_error) as errors, count() if (tags:generic) as generic | sort by (lines desc) | limit 100"
+          "expr": "_time:$__range event.dataset:* event.dataset:in($dataset) | stats by (event.dataset) count() as lines, count() if (log.level:*) as with_level, count() if (event.kind:=pipeline_error) as errors, count() if (tags:generic) as generic, max(_time) as last | sort by (lines desc)"
         }
       ],
       "transformations": [
@@ -1113,14 +1202,16 @@
               "lines": 1,
               "with_level": 2,
               "errors": 3,
-              "generic": 4
+              "generic": 4,
+              "last": 5
             },
             "renameByName": {
               "event.dataset": "Dataset",
               "lines": "Lines",
               "with_level": "With a level",
               "errors": "Pipeline errors",
-              "generic": "Generic"
+              "generic": "Generic",
+              "last": "Last line"
             }
           }
         },
@@ -1163,7 +1254,7 @@
         "h": 12,
         "w": 10,
         "x": 14,
-        "y": 53
+        "y": 61
       },
       "targets": [
         {
@@ -1174,7 +1265,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "_time:$__range {event.kind=\"event\"} tags:generic | stats by (event.dataset) count() as lines, count() if (-log.level:*) as no_level | sort by (lines desc) | limit 30"
+          "expr": "_time:$__range {event.kind=\"event\"} tags:generic event.dataset:in($dataset) | stats by (event.dataset) count() as lines, count() if (-log.level:*) as no_level | sort by (lines desc) | limit 30"
         }
       ],
       "transformations": [
