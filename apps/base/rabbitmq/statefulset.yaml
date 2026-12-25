@@ -67,7 +67,7 @@ spec:
         # The cookie into the data directory ($HOME of the rabbitmq user), where the node and the
         # CLI tools read it; RabbitMQ wants it readable by its owner only.
         - name: erlang-cookie
-          image: rabbitmq:4.4.1-management@sha256:73dca939cbad888a3111f3db20800f1d30d6c66cae55339423bbfa4e7a425fb7
+          image: rabbitmq:4.4.2-management@sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5
           command:
             - sh
             - -c
@@ -94,7 +94,7 @@ spec:
               mountPath: /var/lib/rabbitmq
       containers:
         - name: rabbitmq
-          image: rabbitmq:4.4.1-management@sha256:73dca939cbad888a3111f3db20800f1d30d6c66cae55339423bbfa4e7a425fb7
+          image: rabbitmq:4.4.2-management@sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
