@@ -40,8 +40,8 @@ env:
   GATEWAY_API_CRDS_SHA256: "d7fa77650e4ef28fca0411536fcb5e237deb4d50301cfded3be49d9a1b7bbd02"
   # The release manifest, for its CRDs (the chart renders them as templates).
   # renovate: datasource=helm depName=longhorn registryUrl=https://charts.longhorn.io
-  LONGHORN_VERSION: "1.13.0"
-  LONGHORN_MANIFEST_SHA256: "d0f99488e7b2789312d45b0127ce7388df71a971e6fca2085e88635303cc0a1f"
+  LONGHORN_VERSION: "1.13.1"
+  LONGHORN_MANIFEST_SHA256: "6838d79cf6ceee1a075e821cd55f078bb55b22122519494760bb4e3b200e594d"
   # CiliumNetworkPolicy's and CiliumClusterwideNetworkPolicy's CRDs, same version as Cilium's
   # chart (its operator creates the CRDs, the chart has none).
   # renovate: datasource=docker depName=quay.io/cilium/charts/cilium
