@@ -51,8 +51,8 @@ env:
   # Vector, the same version as its image (apps/base/vector/daemonset.yaml, aggregator.yaml), for
   # its config tests.
   # renovate: datasource=github-releases depName=vectordotdev/vector extractVersion=^v(?<version>.+)$
-  VECTOR_VERSION: "0.63.0"
-  VECTOR_SHA256: "f69d412daca83eb4bd7bf561c92202b2ddf29123a8766412866a3d3a9a11f2cf"
+  VECTOR_VERSION: "0.64.0"
+  VECTOR_SHA256: "1f686cb0a3765cf1603e6520805b8101760307a21d0fe5acc503777e8fda57a3"
   # Helm, to render the charts' roles (chart-rbac.py).
   # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
   HELM_VERSION: "4.3.3"
