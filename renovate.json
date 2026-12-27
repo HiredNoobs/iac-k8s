@@ -187,7 +187,7 @@
     },
     {
       "matchFileNames": ["infrastructure/controllers/**"],
-      "prBodyNotes": ["**After merging:**\n```sh\nflux reconcile kustomization infra-controllers --with-source --timeout=6m\n```\nIt returns once `infra-controllers` is Ready: applied, and every controller's HelmRelease upgraded and ready. No new KubePodCrashLooping, KubePodNotReady or FluxResourceNotReady."]
+      "prBodyNotes": ["**After merging:**\n```sh\nflux reconcile kustomization infra-controllers --with-source --timeout=17m\n```\nIt returns once `infra-controllers` is Ready: applied, and every controller's HelmRelease upgraded and ready (it waits up to 16m). No new KubePodCrashLooping, KubePodNotReady or FluxResourceNotReady."]
     },
     {
       "matchFileNames": ["infrastructure/configs/**"],
