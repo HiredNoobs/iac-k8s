@@ -21,8 +21,8 @@ env:
   FLUX_CRD_SCHEMAS_SHA256: "7bebdc9ede9e64ab06b36e87ea3b9cae7f4f7841680e8c5853db9845b127dccb"
   # Kubernetes' schemas at a fixed commit (kubeconform's default follows master). By hand, with
   # kubernetes_version in iac-homelab.
-  KUBERNETES_VERSION: "1.37.2"
-  KUBERNETES_SCHEMAS_COMMIT: "c416d7b0da0751bd8ebe5be4fa4c8e8274e3bbe2"
+  KUBERNETES_VERSION: "1.37.4"
+  KUBERNETES_SCHEMAS_COMMIT: "8f3a9bddccbbf525cf0ec3580f752659011e1fa8"
   # The controllers' CRD bundles, same version as their HelmRelease (infrastructure/controllers),
   # looked up from the same chart so Renovate groups them.
   # renovate: datasource=helm depName=external-secrets registryUrl=https://charts.external-secrets.io
