@@ -6,7 +6,8 @@ metadata:
 spec:
   interval: 10m
   retryInterval: 1m
-  timeout: 5m
+  # Longer than Cilium's and Longhorn's upgrades may take (their HelmReleases' timeout, 15m).
+  timeout: 16m
   sourceRef:
     kind: GitRepository
     name: flux-system

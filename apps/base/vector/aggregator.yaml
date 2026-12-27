@@ -29,8 +29,8 @@ metadata:
     app.kubernetes.io/name: vector
     app.kubernetes.io/component: aggregator
   annotations:
-    # The threat intel's key is only read when the containers start.
-    secret.reloader.stakater.com/reload: vector
+    # The threat intel's key and the certificates are only read when the containers start.
+    secret.reloader.stakater.com/reload: vector,vector-tls,vector-journald-tls,vector-collectors-tls
 spec:
   replicas: 1
   strategy:
