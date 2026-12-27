@@ -85,7 +85,7 @@
       "type": "table",
       "title": "Detections",
       "id": 34,
-      "description": "Alert instances in the time range whose rule extracted this client or user. Click a detection to investigate it: its client and user, from 10 minutes before it first fired (the rules count over 5 minutes) to a minute after it last fired, and the Events panel filtered to the lines its rule counts (before any threshold; its other labels, such as the namespace, aren't applied).",
+      "description": "Alert instances in the time range whose rule extracted this client or user. Click a detection to investigate it: its client and user, from an hour before it first fired (the longest a rule counts over) to a minute after it last fired, and the Events panel filtered to the lines its rule counts (before any threshold; its other labels, such as the namespace, aren't applied).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -131,7 +131,7 @@
             "binary": {
               "left": "Value #A",
               "operator": "-",
-              "right": "600000"
+              "right": "3600000"
             },
             "replaceFields": false
           }

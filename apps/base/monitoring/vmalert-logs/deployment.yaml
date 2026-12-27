@@ -5,8 +5,8 @@
 #
 # Its ALERTS series and alert state go to VictoriaMetrics like vmalert's (remote write through
 # vmagent, remote read to restore the state after a restart). Each alert links to Grafana Explore
-# on VictoriaLogs with the rule's query, its stats and filter pipes cut off so it lists the
-# matching lines, from 10 minutes before the alert went active.
+# on VictoriaLogs with the rule's query, its window and its stats and filter pipes cut off so it
+# lists the matching lines, from an hour (the longest window) before the alert went active.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -57,7 +57,7 @@ spec:
             - --notifier.tlsCAFile=/etc/vmalert/tls/ca.crt
             - --rule=/etc/alerts/*.yml
             - --external.url=https://grafana.hirednoobs.com
-            - '--external.alert.source=explore?orgId=1&left={"datasource":"victorialogs","queries":[{"refId":"A","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs"},"expr":{{ reReplaceAll "(?s) *[|] *stats .*" "" .Expr | jsonEscape | queryEscape }}}],"range":{"from":"{{ (.ActiveAt.Add -600000000000).UnixMilli }}","to":"now"}}'
+            - '--external.alert.source=explore?orgId=1&left={"datasource":"victorialogs","queries":[{"refId":"A","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs"},"expr":{{ reReplaceAll "(?s)^_time:[0-9]+[mh] | *[|] *stats .*" "" .Expr | jsonEscape | queryEscape }}}],"range":{"from":"{{ (.ActiveAt.Add -3600000000000).UnixMilli }}","to":"now"}}'
           ports:
             - name: https
               containerPort: 8880

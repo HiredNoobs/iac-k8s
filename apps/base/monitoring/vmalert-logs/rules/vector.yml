@@ -11,14 +11,14 @@ groups:
     rules:
       - alert: LogPipelineErrors
         expr: >-
-          {event.kind="pipeline_error"}
+          _time:10m {event.kind="pipeline_error"}
           | copy event.dataset as dataset, error.type as error_type
           | stats by (dataset, error_type) count() as lines
         labels:
           severity: warning
           source: vector
         annotations:
-          summary: "{{ $value }} {{ $labels.dataset }} lines Vector couldn't parse ({{ $labels.error_type }}) in 5 minutes"
+          summary: "{{ $value }} {{ $labels.dataset }} lines Vector couldn't parse ({{ $labels.error_type }}) in 10 minutes"
           description: >-
             Vector kept them unparsed: without the source's own fields (source.ip, user.name,
             ...), so log alerts for {{ $labels.dataset }} don't see them. A format_mismatch
@@ -36,7 +36,7 @@ groups:
       # refresh container every 6 hours until it has the data, so it fires again each time.
       - alert: VectorGeoDataMissing
         expr: >-
-          event.dataset:in("vector.geodata", "vector.refresh") _msg:"no data, starting without it"
+          _time:10m event.dataset:in("vector.geodata", "vector.refresh") _msg:"no data, starting without it"
           | extract "<database>: no data"
           | copy kubernetes.pod.name as pod
           | stats by (pod, database) count() as lines

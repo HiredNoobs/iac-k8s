@@ -13,7 +13,7 @@ groups:
       # internet are scans too, but constant and expected: no alert for those.
       - alert: NetworkScanFromLan
         expr: >-
-          {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=drop
+          _time:10m {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=drop
           (source.ip:ipv4_range("192.168.0.0/16") or source.ip:ipv4_range("10.0.0.0/8")
           or source.ip:ipv4_range("172.16.0.0/12"))
           | copy source.ip as remote_ip
@@ -27,7 +27,7 @@ groups:
           mitre_tactic: discovery
           mitre_technique: T1046
         annotations:
-          summary: "{{ $labels.remote_ip }} was dropped trying {{ $value }} ports or hosts in 5 minutes"
+          summary: "{{ $labels.remote_ip }} was dropped trying {{ $value }} ports or hosts in 10 minutes"
           description: >-
             A device on the LAN tried many ports or many addresses the router's firewall
             blocks: network discovery, from malware or a scanner. Your own nmap counts too.
@@ -46,7 +46,7 @@ groups:
       # Pi-hole's own upstream included, can't be told apart from other HTTPS.
       - alert: DnsToOutsideServer
         expr: >-
-          {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=accept
+          _time:10m {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=accept
           destination.port:in(53, 853) observer.egress.interface.name:in(wgc1, ppp0)
           source.ip:ipv4_range("192.168.0.0/16")
           | copy source.ip as remote_ip, destination.ip as server

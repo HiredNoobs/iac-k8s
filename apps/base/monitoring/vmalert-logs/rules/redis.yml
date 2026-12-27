@@ -10,14 +10,14 @@ groups:
       # memory until a restart replays it).
       - alert: RedisCriticalLog
         expr: >-
-          {event.dataset="redis.redis"} _msg:"== CRITICAL =="
+          _time:10m {event.dataset="redis.redis"} _msg:"== CRITICAL =="
           | copy kubernetes.pod.name as pod
           | stats by (pod) count() as lines
         labels:
           severity: critical
           source: redis
         annotations:
-          summary: "Redis logged {{ $value }} CRITICAL lines on {{ $labels.pod }} in 5 minutes"
+          summary: "Redis logged {{ $value }} CRITICAL lines on {{ $labels.pod }} in 10 minutes"
           description: >-
             Something Redis itself calls critical. At startup, AOF lines mean commands from the
             AOF weren't applied: that data is missing until Redis replays the AOF again.
