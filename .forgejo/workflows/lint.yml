@@ -53,6 +53,11 @@ env:
   # renovate: datasource=github-releases depName=vectordotdev/vector extractVersion=^v(?<version>.+)$
   VECTOR_VERSION: "0.64.0"
   VECTOR_SHA256: "1f686cb0a3765cf1603e6520805b8101760307a21d0fe5acc503777e8fda57a3"
+  # vmalert, the same version as its image (apps/base/monitoring/vmalert, vmalert-logs), to check
+  # the alert rules.
+  # renovate: datasource=docker depName=victoriametrics/vmalert extractVersion=^v(?<version>.+)$
+  VMALERT_VERSION: "1.158.0"
+  VMALERT_SHA256: "1da7a2f0011b1ef80dce5b5fd58e5b1d9f864088802785ba63b7d92f950b5334"
   # Helm, to render the charts' roles (chart-rbac.py).
   # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
   HELM_VERSION: "4.3.3"
@@ -192,6 +197,20 @@ jobs:
             printf "::group::%s\n%s\n::endgroup::\n" "$1" "$out"
             [ "$status" -eq 0 ] || echo "$1 failed"
             exit "$status"' _ || failed=1
+          exit "$failed"
+
+      # The rules load: one that doesn't stops its vmalert, and every alert in it, from starting.
+      - name: Alert rules
+        run: |
+          curl -fsSLo /tmp/vmutils.tar.gz \
+            "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/v${VMALERT_VERSION}/vmutils-linux-amd64-v${VMALERT_VERSION}.tar.gz"
+          echo "${VMALERT_SHA256}  /tmp/vmutils.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/vmutils.tar.gz -C /usr/local/bin vmalert-prod
+
+          failed=0
+          vmalert-prod -dryRun -rule='apps/base/monitoring/vmalert/rules/*.yml' || failed=1
+          vmalert-prod -dryRun -rule.defaultRuleType=vlogs \
+            -rule='apps/base/monitoring/vmalert-logs/rules/*.yml' || failed=1
           exit "$failed"
 
       # The Security folder's ATT&CK coverage dashboard and Navigator layer are generated from the

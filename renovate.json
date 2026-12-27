@@ -96,6 +96,7 @@
       "groupName": "vector"
     },
     {
+      "description": "lint.yml checks the alert rules with vmalert's version",
       "matchPackageNames": ["victoriametrics/victoria-metrics", "victoriametrics/vmagent", "victoriametrics/vmalert"],
       "groupName": "victoriametrics"
     },
