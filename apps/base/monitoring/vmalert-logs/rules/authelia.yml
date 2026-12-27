@@ -14,7 +14,7 @@ groups:
     rules:
       - alert: AutheliaLoginFailures
         expr: >-
-          {event.dataset="authelia.log"}
+          _time:1h {event.dataset="authelia.log"}
           event.action:=password-login event.outcome:=failure user.name:*
           -event.reason:="unknown user"
           | copy user.name as user, source.ip as remote_ip
@@ -26,7 +26,7 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1110.001
         annotations:
-          summary: "{{ $value }} failed Authelia logins for {{ $labels.user }} from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} failed Authelia logins for {{ $labels.user }} from {{ $labels.remote_ip }} in an hour"
           description: >-
             Repeated wrong passwords for an existing user, including attempts while regulation
             has the user banned: password guessing, or a client with a stale password.
@@ -34,11 +34,11 @@ groups:
           runbook: >-
             Look at the client's other requests (source.ip in the Envoy access logs) and whether a
             TOTP failure followed (the password worked). Trigger: six wrong passwords for a real
-            user within 5 minutes; the user is then banned for 5 minutes.
+            user within an hour; the user is then banned for 5 minutes.
 
       - alert: AutheliaUnknownUsers
         expr: >-
-          {event.dataset="authelia.log"}
+          _time:1h {event.dataset="authelia.log"}
           event.reason:="unknown user"
           | copy source.ip as remote_ip
           | stats by (remote_ip) count() as attempts
@@ -49,18 +49,18 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1110.003
         annotations:
-          summary: "{{ $value }} Authelia logins with unknown usernames from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} Authelia logins with unknown usernames from {{ $labels.remote_ip }} in an hour"
           description: >-
             Logins with usernames that don't exist, which regulation never bans: guessing or
             spraying usernames.
           tested: "2026-10-14"
           runbook: >-
             The usernames tried are in the matching lines ("username input '...'"). Trigger:
-            three logins with made-up usernames within 5 minutes.
+            three logins with made-up usernames within an hour.
 
       - alert: AutheliaSecondFactorFailures
         expr: >-
-          {event.dataset="authelia.log"}
+          _time:1h {event.dataset="authelia.log"}
           event.action:=totp-login event.outcome:=failure
           | copy user.name as user, source.ip as remote_ip
           | stats by (user, remote_ip) count() as failures
@@ -71,7 +71,7 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1110
         annotations:
-          summary: "{{ $value }} failed TOTP codes for {{ $labels.user }} from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} failed TOTP codes for {{ $labels.user }} from {{ $labels.remote_ip }} in an hour"
           description: >-
             A TOTP code is only asked for after the right password, so the user's password is
             known to whoever is at this client (T1078 Valid Accounts), and they're guessing the
@@ -80,4 +80,4 @@ groups:
           runbook: >-
             If it isn't you, change the user's password in Vault (lldap-bootstrap resets it
             hourly) and look at what the client did (Envoy access logs). Trigger: the right
-            password, then three wrong TOTP codes within 5 minutes.
+            password, then three wrong TOTP codes within an hour.

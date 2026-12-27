@@ -11,7 +11,7 @@ groups:
       # A session logs ResponseStarted and ResponseComplete under one auditID (event.id).
       - alert: KubeExecIntoPod
         expr: >-
-          {event.dataset="kubernetes.audit"} orchestrator.resource.type:=pods
+          _time:10m {event.dataset="kubernetes.audit"} orchestrator.resource.type:=pods
           Orchestrator.Resource.Subresource:in("exec", "attach", "portforward")
           | copy user.name as user, source.ip as remote_ip, orchestrator.namespace as namespace,
           orchestrator.resource.name as pod, Orchestrator.Resource.Subresource as action
@@ -34,7 +34,7 @@ groups:
 
       - alert: KubeSecretRead
         expr: >-
-          {event.dataset="kubernetes.audit"} orchestrator.resource.type:=secrets event.action:in("get", "list", "watch")
+          _time:10m {event.dataset="kubernetes.audit"} orchestrator.resource.type:=secrets event.action:in("get", "list", "watch")
           http.response.status_code:=200
           | copy user.name as user, source.ip as remote_ip, orchestrator.namespace as namespace
           | stats by (user, remote_ip, namespace) count() as reads
@@ -57,7 +57,7 @@ groups:
 
       - alert: KubeRBACChange
         expr: >-
-          {event.dataset="kubernetes.audit"} Orchestrator.Resource.ApiGroup:="rbac.authorization.k8s.io"
+          _time:10m {event.dataset="kubernetes.audit"} Orchestrator.Resource.ApiGroup:="rbac.authorization.k8s.io"
           event.action:in("create", "update", "patch", "delete", "deletecollection")
           -user.name:~"^system:serviceaccount:(flux-system|kube-system):" -url.query:~"dryRun="
           | copy user.name as user, source.ip as remote_ip, event.action as verb,
@@ -89,7 +89,7 @@ groups:
       # create its Node and gets AlreadyExists.
       - alert: KubeNodeBootstrap
         expr: >-
-          {event.dataset="kubernetes.audit"} event.action:=create http.response.status_code:<300 -url.query:~"dryRun="
+          _time:10m {event.dataset="kubernetes.audit"} event.action:=create http.response.status_code:<300 -url.query:~"dryRun="
           (orchestrator.resource.type:=nodes
           or (orchestrator.resource.type:=certificatesigningrequests
           (user.name:~"^system:bootstrap:" or Orchestrator.Audit.ImpersonatedUser.Username:~"^system:bootstrap:")))
@@ -124,7 +124,7 @@ groups:
       # restarts them, Envoy Gateway runs its proxies, Longhorn its managers).
       - alert: KubeWorkloadChangeOutsideFlux
         expr: >-
-          {event.dataset="kubernetes.audit"}
+          _time:10m {event.dataset="kubernetes.audit"}
           orchestrator.resource.type:in("pods", "deployments", "daemonsets", "statefulsets", "replicasets", "jobs", "cronjobs")
           event.action:in("create", "update", "patch", "delete", "deletecollection") Orchestrator.Resource.Subresource:=""
           -user.name:~"^system:(node:.*|kube-.*|apiserver|serviceaccount:(flux-system|kube-system|longhorn-system|reloader|envoy-gateway|rabbitmq-system|cert-manager):.*)$"
@@ -151,7 +151,7 @@ groups:
 
       - alert: KubePrivilegedPodCreated
         expr: >-
-          {event.dataset="kubernetes.audit"} orchestrator.resource.type:=pods event.action:=create Orchestrator.Resource.Subresource:=""
+          _time:10m {event.dataset="kubernetes.audit"} orchestrator.resource.type:=pods event.action:=create Orchestrator.Resource.Subresource:=""
           http.response.status_code:<300
           (Orchestrator.Audit.RequestObject.spec.hostNetwork:=true or Orchestrator.Audit.RequestObject.spec.hostPID:=true
           or Orchestrator.Audit.RequestObject.spec.hostIPC:=true or Orchestrator.Audit.RequestObject.spec.volumes:~"hostPath"
@@ -178,7 +178,7 @@ groups:
 
       - alert: KubePodSecurityViolation
         expr: >-
-          {event.dataset="kubernetes.audit"} http.response.status_code:=403 error.message:~"violates PodSecurity"
+          _time:10m {event.dataset="kubernetes.audit"} http.response.status_code:=403 error.message:~"violates PodSecurity"
           | copy user.name as user, source.ip as remote_ip, orchestrator.namespace as namespace
           | stats by (user, remote_ip, namespace) count() as rejected
         labels:
@@ -201,7 +201,7 @@ groups:
       # the audit event's annotations, one entry per policy.
       - alert: KubeAdmissionPolicyViolation
         expr: >-
-          {event.dataset="kubernetes.audit"} "Orchestrator.Audit.Annotations.validation.policy.admission.k8s.io/validation_failure":*
+          _time:10m {event.dataset="kubernetes.audit"} "Orchestrator.Audit.Annotations.validation.policy.admission.k8s.io/validation_failure":*
           -url.query:~"dryRun="
           | copy "Orchestrator.Audit.Annotations.validation.policy.admission.k8s.io/validation_failure" as failure,
           user.name as user, orchestrator.resource.type as resource, orchestrator.namespace as namespace,
@@ -226,7 +226,7 @@ groups:
 
       - alert: KubeForbiddenBurst
         expr: >-
-          {event.dataset="kubernetes.audit"} http.response.status_code:=403
+          _time:10m {event.dataset="kubernetes.audit"} http.response.status_code:=403
           | copy user.name as user, source.ip as remote_ip
           | stats by (user, remote_ip) count() as forbidden
           | filter forbidden:>=10
@@ -236,7 +236,7 @@ groups:
           mitre_tactic: discovery
           mitre_technique: T1613
         annotations:
-          summary: "{{ $value }} forbidden API requests from {{ $labels.user }} at {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} forbidden API requests from {{ $labels.user }} at {{ $labels.remote_ip }} in 10 minutes"
           description: >-
             One identity refused again and again: something probing what its credentials can
             reach (often a stolen service account token), or a misconfigured app.
@@ -250,7 +250,7 @@ groups:
       # loopback: the control planes' kubelets talk to their own kube-apiserver over ::1.
       - alert: KubeAPIUnexpectedSource
         expr: >-
-          {event.dataset="kubernetes.audit"}
+          _time:10m {event.dataset="kubernetes.audit"}
           -source.ip:ipv4_range("192.168.111.0/24") -source.ip:ipv4_range("10.245.0.0/16")
           -source.ip:ipv4_range("127.0.0.0/8") -source.ip:="::1"
           | copy user.name as user, source.ip as remote_ip

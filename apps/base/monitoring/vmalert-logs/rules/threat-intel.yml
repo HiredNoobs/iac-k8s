@@ -18,7 +18,7 @@ groups:
       # still the sign.
       - alert: DnsLookupOfKnownBadDomain
         expr: >-
-          {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=dns-query
+          _time:10m {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=dns-query
           threat.enrichments.matched.field:"dns.question.name"
           | copy client.ip as remote_ip, dns.question.name as domain,
             threat.enrichments.indicator.provider as feed, threat.enrichments.indicator.description as threat
@@ -52,7 +52,7 @@ groups:
       # known C2 server.
       - alert: DnsAnswerWithKnownBadIp
         expr: >-
-          {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=dns-reply
+          _time:10m {event.dataset="syslog.log"} host.ip:="192.168.111.1" event.action:=dns-reply
           threat.enrichments.matched.field:"dns.resolved_ip"
           -threat.enrichments.matched.field:"dns.question.name"
           | copy client.ip as remote_ip, dns.question.name as domain, dns.resolved_ip as addresses,
@@ -88,7 +88,7 @@ groups:
       # it all the time, constant and expected (as NetworkScanFromLan).
       - alert: TrafficWithKnownBadIp
         expr: >-
-          (threat.enrichments.matched.field:"source.ip" or threat.enrichments.matched.field:"destination.ip")
+          _time:10m (threat.enrichments.matched.field:"source.ip" or threat.enrichments.matched.field:"destination.ip")
           -(event.action:=drop -source.ip:ipv4_range("192.168.0.0/16") -source.ip:ipv4_range("10.0.0.0/8")
           -source.ip:ipv4_range("172.16.0.0/12"))
           | copy host.hostname as host, event.dataset as dataset, threat.enrichments.matched.atomic as address,

@@ -12,7 +12,7 @@ groups:
     rules:
       - alert: VaultwardenLoginFailures
         expr: >-
-          {event.dataset="vaultwarden.log"}
+          _time:1h {event.dataset="vaultwarden.log"}
           event.action:=password-login event.outcome:=failure
           | copy user.name as user, source.ip as remote_ip
           | stats by (user, remote_ip) count() as failures
@@ -23,7 +23,7 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1110.001
         annotations:
-          summary: "{{ $value }} failed Vaultwarden logins for {{ $labels.user }} from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} failed Vaultwarden logins for {{ $labels.user }} from {{ $labels.remote_ip }} in an hour"
           description: >-
             Repeated wrong master passwords (or a made-up account) from one client: password
             guessing, or a client with a stale password.
@@ -31,11 +31,11 @@ groups:
           runbook: >-
             Look at the client's other requests (source.ip in the Envoy access logs). Trigger:
             log out of the web vault fully (locking isn't enough), then five wrong master
-            passwords within 5 minutes.
+            passwords within an hour.
 
       - alert: VaultwardenManyUsernames
         expr: >-
-          {event.dataset="vaultwarden.log"}
+          _time:1h {event.dataset="vaultwarden.log"}
           event.action:=password-login event.outcome:=failure
           | copy user.name as user, source.ip as remote_ip
           | stats by (remote_ip) count_uniq(user) as users
@@ -46,11 +46,11 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1110.003
         annotations:
-          summary: "{{ $value }} different usernames failed Vaultwarden logins from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} different usernames failed Vaultwarden logins from {{ $labels.remote_ip }} in an hour"
           description: >-
             Failed logins for several accounts from one client: guessing or spraying usernames.
             Vaultwarden doesn't say whether an account exists, so this covers both.
           tested: "2026-10-14"
           runbook: >-
             The usernames tried are the matching lines' user.name. Trigger: log out
-            fully, then log in with three made-up email addresses within 5 minutes.
+            fully, then log in with three made-up email addresses within an hour.

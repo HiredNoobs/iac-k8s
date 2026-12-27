@@ -2,8 +2,8 @@
 #
 # Writes the Investigation dashboard's Detections queries from the alert rules (every rule with a
 # mitre_tactic label, in both vmalerts), so that clicking a detection can set the Events filter to
-# the lines its rule counts: its LogsQL before the first pipe. A metrics rule has no lines, it gets
-# the Events filter's default.
+# the lines its rule counts: its LogsQL before the first pipe, without its window (the dashboard's
+# time range applies). A metrics rule has no lines, it gets the Events filter's default.
 #
 # The queries are when each alert first and last fired (MetricsQL on ALERTS), with three labels for
 # the link: filter (label_map on alertname, the filters as raw strings, so one can't have a
@@ -29,11 +29,12 @@ LABELS = "alertname, mitre_tactic, mitre_technique, severity, remote_ip, user, h
 ALERTS = 'ALERTS{alertstate="firing", mitre_tactic!="", remote_ip=~"${ip}", user=~"${user}"}[$__range]'
 
 # Quoted strings (LogsQL's three quotes) and anything else but a pipe.
+WINDOW = re.compile(r"^_time:\d+[mh] ")
 HEAD = re.compile(r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`|[^"'`|])*""")
 
 
 def filters(default: str) -> dict[str, str]:
-    """Each detection's filter: its query before the first pipe, on one line."""
+    """Each detection's filter: its query before the first pipe, without its window, on one line."""
     found = {}
     for path in RULES:
         for group in yaml.safe_load(path.read_text(encoding="utf-8"))["groups"]:
@@ -41,7 +42,7 @@ def filters(default: str) -> dict[str, str]:
                 if "mitre_tactic" not in rule.get("labels", {}):
                     continue
                 logs = group.get("type") == "vlogs"
-                query = " ".join(HEAD.match(rule["expr"])[0].split()) if logs else default
+                query = WINDOW.sub("", " ".join(HEAD.match(rule["expr"])[0].split())) if logs else default
                 if "`" in query:
                     sys.exit(f"{path.relative_to(ROOT).as_posix()}: {rule['alert']}: a backtick in its filter")
                 found[rule["alert"]] = query

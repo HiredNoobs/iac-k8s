@@ -18,7 +18,7 @@ groups:
     rules:
       - alert: LldapAdminGroupGranted
         expr: >-
-          {event.dataset="lldap.bootstrap"}
+          _time:10m {event.dataset="lldap.bootstrap"}
           event.action:=removed-from-group
           group.name:in("lldap_admin", "lldap_password_manager", "admins")
           | copy user.name as user, group.name as group
@@ -44,7 +44,7 @@ groups:
 
       - alert: LldapDirectoryDrift
         expr: >-
-          {event.dataset="lldap.bootstrap"}
+          _time:10m {event.dataset="lldap.bootstrap"}
           (event.category:iam or log.level:=warning)
           -(event.action:=removed-from-group
           group.name:in("lldap_admin", "lldap_password_manager", "admins"))

@@ -15,7 +15,7 @@ groups:
       # pulls from the nodes), and you logging in to mgmt from the LAN.
       - alert: SshLoginUnexpected
         expr: >-
-          {event.dataset="sshd.log"} event.action:=ssh_login event.outcome:=success
+          _time:10m {event.dataset="sshd.log"} event.action:=ssh_login event.outcome:=success
           -source.ip:=192.168.111.254 -(user.name:=git host.hostname:="prx-999-srv-git-001")
           -(host.hostname:="prx-999-srv-mgmt-001" source.ip:ipv4_range("192.168.50.0/24"))
           | copy host.hostname as host, user.name as user, source.ip as remote_ip, Ssh.Method as method
@@ -41,7 +41,7 @@ groups:
       # is the burst fail2ban acts on.
       - alert: SshAuthFailures
         expr: >-
-          {event.dataset="sshd.log"} event.action:=ssh_login event.outcome:=failure
+          _time:1h {event.dataset="sshd.log"} event.action:=ssh_login event.outcome:=failure
           | copy host.hostname as host, source.ip as remote_ip
           | stats by (host, remote_ip) count() as failures
           | filter failures:>=3
@@ -51,7 +51,7 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1110
         annotations:
-          summary: "{{ $value }} failed SSH logins to {{ $labels.host }} from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} failed SSH logins to {{ $labels.host }} from {{ $labels.remote_ip }} in an hour"
           description: >-
             Repeated failed SSH logins (unknown users, wrong keys): guessing, usually stopped by
             fail2ban after three.
@@ -66,7 +66,7 @@ groups:
       # the command for refused attempts too: those are SudoFailures'.
       - alert: SudoUnexpectedUser
         expr: >-
-          {event.dataset="sudo.log"} event.category:process event.outcome:=success
+          _time:10m {event.dataset="sudo.log"} event.category:process event.outcome:=success
           -user.name:=hirednoobs
           | copy host.hostname as host, user.name as user
           | stats by (host, user) count() as commands
@@ -88,7 +88,7 @@ groups:
 
       - alert: SudoFailures
         expr: >-
-          {event.dataset="sudo.log"} event.outcome:=failure
+          _time:10m {event.dataset="sudo.log"} event.outcome:=failure
           | copy host.hostname as host, user.name as user
           | stats by (host, user) count() as failures
         labels:
@@ -108,7 +108,7 @@ groups:
 
       - alert: VaultRootTokenUsed
         expr: >-
-          {event.dataset="vault.audit"} Secrets.Audit.Type:=response user.roles:~"\"root\""
+          _time:10m {event.dataset="vault.audit"} Secrets.Audit.Type:=response user.roles:~"\"root\""
           | copy source.ip as remote_ip, user.name as user
           | stats by (remote_ip, user) count() as requests
         labels:
@@ -131,7 +131,7 @@ groups:
       # sys/audit is the audit devices: removing one hides what follows.
       - alert: VaultAuditDeviceChange
         expr: >-
-          {event.dataset="vault.audit"} Secrets.Audit.Type:=response
+          _time:10m {event.dataset="vault.audit"} Secrets.Audit.Type:=response
           Secrets.Audit.Request.Path:~"^sys/audit(/|$)" event.action:in("create", "update", "delete")
           | copy source.ip as remote_ip, user.name as user, Secrets.Audit.Request.Path as path,
           event.action as operation
@@ -156,7 +156,7 @@ groups:
 
       - alert: VaultConfigChange
         expr: >-
-          {event.dataset="vault.audit"} Secrets.Audit.Type:=response
+          _time:10m {event.dataset="vault.audit"} Secrets.Audit.Type:=response
           event.action:in("create", "update", "delete")
           Secrets.Audit.Request.Path:~"^(sys/(policies/acl|policy|auth|mounts)/|auth/[^/]+/(role|users|config)(/|$))"
           | copy source.ip as remote_ip, user.name as user, Secrets.Audit.Request.Path as path,
@@ -182,7 +182,7 @@ groups:
       # Vector counts either as event.outcome failure.
       - alert: VaultLoginFailures
         expr: >-
-          {event.dataset="vault.audit"} Secrets.Audit.Type:=response event.outcome:=failure
+          _time:1h {event.dataset="vault.audit"} Secrets.Audit.Type:=response event.outcome:=failure
           Secrets.Audit.Request.Path:~"^auth/[^/]+/login"
           | copy source.ip as remote_ip, Secrets.Audit.Request.Path as path
           | stats by (remote_ip, path) count() as failures
@@ -193,7 +193,7 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1110
         annotations:
-          summary: "{{ $value }} failed Vault logins ({{ $labels.path }}) from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} failed Vault logins ({{ $labels.path }}) from {{ $labels.remote_ip }} in an hour"
           description: >-
             Failed logins (userpass passwords, Kubernetes service account tokens): guessing, or
             ESO with a token Vault no longer accepts.
@@ -206,7 +206,7 @@ groups:
 
       - alert: VaultPermissionDenied
         expr: >-
-          {event.dataset="vault.audit"} Secrets.Audit.Type:=response error.message:~"permission denied"
+          _time:10m {event.dataset="vault.audit"} Secrets.Audit.Type:=response error.message:~"permission denied"
           | copy source.ip as remote_ip, user.name as user
           | stats by (remote_ip, user) count() as denied
           | filter denied:>=5
@@ -216,7 +216,7 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1555
         annotations:
-          summary: "{{ $value }} Vault requests denied for {{ $labels.user }} from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} Vault requests denied for {{ $labels.user }} from {{ $labels.remote_ip }} in 10 minutes"
           description: >-
             A token trying paths its policy doesn't allow: looking for secrets it shouldn't have,
             or an app configured with the wrong path.
@@ -228,7 +228,7 @@ groups:
 
       - alert: ForgejoLoginFailures
         expr: >-
-          {event.dataset="forgejo.log"} event.action:=password-login event.outcome:=failure
+          _time:1h {event.dataset="forgejo.log"} event.action:=password-login event.outcome:=failure
           | copy source.ip as remote_ip
           | stats by (remote_ip) count() as failures
           | filter failures:>=5
@@ -238,7 +238,7 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1110
         annotations:
-          summary: "{{ $value }} failed Forgejo logins from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} failed Forgejo logins from {{ $labels.remote_ip }} in an hour"
           description: >-
             Repeated wrong passwords on git.hirednoobs.com: guessing, or a client with an old
             password or token.
@@ -252,7 +252,7 @@ groups:
       # password is one line.
       - alert: ProxmoxLoginFailures
         expr: >-
-          {event.dataset="pvedaemon.log"} event.action:=login event.outcome:=failure
+          _time:1h {event.dataset="pvedaemon.log"} event.action:=login event.outcome:=failure
           | copy host.hostname as host, source.ip as remote_ip
           | stats by (host, remote_ip) count() as failures
           | filter failures:>=3
@@ -262,7 +262,7 @@ groups:
           mitre_tactic: credential-access
           mitre_technique: T1110
         annotations:
-          summary: "{{ $value }} failed Proxmox logins to {{ $labels.host }} from {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} failed Proxmox logins to {{ $labels.host }} from {{ $labels.remote_ip }} in an hour"
           description: >-
             Repeated wrong passwords or unknown users at a Proxmox host's web UI or API:
             guessing, or a client with an old password.
@@ -276,7 +276,7 @@ groups:
       # A login as anyone else (a password set on homepage's user, a new account) is unexpected.
       - alert: ProxmoxLoginUnexpectedUser
         expr: >-
-          {event.dataset="pvedaemon.log"} event.action:=login event.outcome:=success
+          _time:10m {event.dataset="pvedaemon.log"} event.action:=login event.outcome:=success
           -(user.name:=root user.domain:=pam)
           | copy host.hostname as host, user.name as user, user.domain as realm
           | stats by (host, user, realm) count() as logins
@@ -303,7 +303,7 @@ groups:
       # every one is worth an alert.
       - alert: HostConsoleLogin
         expr: >-
-          {event.dataset="journald.log"} log.syslog.appname:=login _msg:"session opened for user"
+          _time:10m {event.dataset="journald.log"} log.syslog.appname:=login _msg:"session opened for user"
           | extract "session opened for user <user>(" | copy host.hostname as host
           | stats by (host, user) count() as logins
         labels:
@@ -325,7 +325,7 @@ groups:
       # migration, a VM starting or stopping, ... Ending with warnings counts as done.
       - alert: ProxmoxTaskFailed
         expr: >-
-          Task.Id:* event.type:end event.outcome:=failure
+          _time:10m Task.Id:* event.type:end event.outcome:=failure
           | copy host.hostname as host, event.action as task, Task.Target as target,
           error.message as error
           | stats by (host, task, target, error) count() as failures
@@ -346,7 +346,7 @@ groups:
       # uncorrectable sectors, a disk gone), and the kernel's I/O errors.
       - alert: HostDiskFailing
         expr: >-
-          {event.dataset="journald.log"}
+          _time:10m {event.dataset="journald.log"}
           ((log.syslog.appname:=smartd log.level:in("critical", "error"))
           or (log.syslog.appname:=kernel _msg:"I/O error"))
           | copy host.hostname as host, log.syslog.appname as reporter
@@ -355,7 +355,7 @@ groups:
           severity: critical
           source: journald
         annotations:
-          summary: "Disk problems on {{ $labels.host }} ({{ $value }} {{ $labels.reporter }} lines in 5 minutes)"
+          summary: "Disk problems on {{ $labels.host }} ({{ $value }} {{ $labels.reporter }} lines in 10 minutes)"
           description: >-
             smartd or the kernel reported a failing disk: under a host, its VMs and Longhorn's
             copies; in a VM, its virtual disk or the storage under it.
@@ -370,7 +370,7 @@ groups:
       # at its own limit, "Memory cgroup out of memory"). On a host it's usually a VM's qemu.
       - alert: HostOomKill
         expr: >-
-          {event.dataset="journald.log"} log.syslog.appname:=kernel _msg:~"^Out of memory: Killed process"
+          _time:10m {event.dataset="journald.log"} log.syslog.appname:=kernel _msg:~"^Out of memory: Killed process"
           | extract "Killed process <pid> (<process>)"
           | copy host.hostname as host
           | stats by (host, process) count() as kills
@@ -395,7 +395,7 @@ groups:
       # rsyslog's queue) after the window they belong to, so the others' lines are what fire.
       - alert: CorosyncLinkDown
         expr: >-
-          {event.dataset="journald.log"} log.syslog.appname:=corosync
+          _time:10m {event.dataset="journald.log"} log.syslog.appname:=corosync
           _msg:~"host: [0-9]+ link: [0-9]+ is (down|up)"
           | extract "host: <peer> link: <link> is <state>" | copy host.hostname as host
           | last 1 by (_time) partition by (host, peer, link)
@@ -422,7 +422,7 @@ groups:
       # it starts, before it has found the others, so only the last line in the window counts.
       - alert: CorosyncQuorumLost
         expr: >-
-          {event.dataset="journald.log"} log.syslog.appname:=corosync
+          _time:10m {event.dataset="journald.log"} log.syslog.appname:=corosync
           _msg:"This node is within the"
           | extract "within the <component> component" | copy host.hostname as host
           | last 1 by (_time) partition by (host)

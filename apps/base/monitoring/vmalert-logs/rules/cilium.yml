@@ -17,7 +17,7 @@ groups:
       # outside the cluster is there, and a missing rule names the pod. The dashboard shows them.
       - alert: NetworkPolicyDenied
         expr: >-
-          {event.dataset="hubble.flow"} event.action:=dropped event.reason:in(POLICY_DENIED, POLICY_DENY)
+          _time:10m {event.dataset="hubble.flow"} event.action:=dropped event.reason:in(POLICY_DENIED, POLICY_DENY)
           -(destination.ip:ipv4_range("10.245.0.0/16") Destination.Entities:world)
           -(source.ip:ipv4_range("10.245.0.0/16") Source.Entities:world)
           | format "<Source.Namespace>/<Source.Workload.Name>" as src
@@ -34,7 +34,7 @@ groups:
           severity: warning
           source: cilium
         annotations:
-          summary: "{{ $value }} flows from {{ $labels.src }} to {{ $labels.dst }}:{{ $labels.port }} dropped by {{ if $labels.rule }}the deny policy {{ $labels.rule }}{{ else }}the network policies{{ end }} in 5 minutes"
+          summary: "{{ $value }} flows from {{ $labels.src }} to {{ $labels.dst }}:{{ $labels.port }} dropped by {{ if $labels.rule }}the deny policy {{ $labels.rule }}{{ else }}the network policies{{ end }} in 10 minutes"
           description: >-
             {{ if $labels.rule }}The deny policy {{ $labels.rule }} blocks {{ $labels.src }}
             from reaching {{ $labels.dst }} on port {{ $labels.port }}. Either it covers a

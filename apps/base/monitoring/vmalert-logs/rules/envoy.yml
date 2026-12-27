@@ -18,7 +18,7 @@ groups:
       # through the Gateway (blackbox only sends GETs), so one that does is a compromised container.
       - alert: LoginFromUntrustedNetwork
         expr: >-
-          {event.dataset="envoy.access"}
+          _time:10m {event.dataset="envoy.access"}
           http.request.method:=POST http.response.status_code:=200
           ((url.domain:="auth.hirednoobs.com" url.path:="/api/secondfactor/totp")
           or (url.domain:="vaultwarden.hirednoobs.com" url.path:="/identity/connect/token"))
@@ -46,7 +46,7 @@ groups:
       # StatefulSet). Authelia only: Vaultwarden clients refresh at any hour.
       - alert: LoginOutsideHours
         expr: >-
-          {event.dataset="envoy.access"}
+          _time:10m {event.dataset="envoy.access"}
           _time:day_range[01:00, 06:00)
           http.request.method:=POST http.response.status_code:=200
           url.domain:="auth.hirednoobs.com" url.path:="/api/secondfactor/totp"
@@ -71,7 +71,7 @@ groups:
       # Blackbox probes are excluded: a failing probe isn't scanning.
       - alert: HttpErrorBurst
         expr: >-
-          {event.dataset="envoy.access"}
+          _time:10m {event.dataset="envoy.access"}
           http.response.status_code:in(401, 403, 404)
           -user_agent.original:"Blackbox-Exporter"*
           | copy source.ip as remote_ip
@@ -83,7 +83,7 @@ groups:
           mitre_tactic: reconnaissance
           mitre_technique: T1595.003
         annotations:
-          summary: "{{ $value }} 401/403/404 responses to {{ $labels.remote_ip }} in 5 minutes"
+          summary: "{{ $value }} 401/403/404 responses to {{ $labels.remote_ip }} in 10 minutes"
           description: >-
             Many refused or missing paths for one client: directory or wordlist scanning, or a
             misconfigured client retrying.
@@ -98,7 +98,7 @@ groups:
       # enough. Wordlists are HttpErrorBurst's job; requests to paths that do exist are below.
       - alert: ScannerPathRequest
         expr: >-
-          {event.dataset="envoy.access"}
+          _time:10m {event.dataset="envoy.access"}
           url.original:~"(?i)(/\\.env|/\\.git/|/\\.aws/|wp-login\\.php|/wp-admin|phpmyadmin|/cgi-bin/|\\.\\./|%2e%2e)"
           | copy source.ip as remote_ip, url.original as path
           | stats by (remote_ip, path) count() as requests
@@ -123,7 +123,7 @@ groups:
       # through the Gateway, aren't seen here.
       - alert: AlertSilenced
         expr: >-
-          {event.dataset="envoy.access"}
+          _time:10m {event.dataset="envoy.access"}
           url.domain:="alertmanager.hirednoobs.com" http.request.method:=POST
           url.path:="/api/v2/silences" http.response.status_code:=200
           | copy source.ip as remote_ip
@@ -148,7 +148,7 @@ groups:
       # request to it is an attempt.
       - alert: MonitoringDataDeletion
         expr: >-
-          {event.dataset="envoy.access"}
+          _time:10m {event.dataset="envoy.access"}
           ((url.domain:="victoriametrics.hirednoobs.com" url.path:~"^/(prometheus/|graphite/)?(api/v1/admin/tsdb/delete_series|tags/delSeries)")
           or (url.domain:="victorialogs.hirednoobs.com" url.path:~"^/delete/"))
           -http.response.status_code:=302
@@ -174,7 +174,7 @@ groups:
 
       - alert: GrafanaUserChange
         expr: >-
-          {event.dataset="envoy.access"}
+          _time:10m {event.dataset="envoy.access"}
           url.domain:="grafana.hirednoobs.com" http.request.method:in("POST", "PUT", "PATCH", "DELETE")
           url.path:~"^/api/(admin/users|org/users)" http.response.status_code:range[200, 300)
           | copy source.ip as remote_ip, http.request.method as method, url.path as path
@@ -197,7 +197,7 @@ groups:
       # The admin panel is disabled (no ADMIN_TOKEN), so any request is probing.
       - alert: VaultwardenAdminRequest
         expr: >-
-          {event.dataset="envoy.access"}
+          _time:10m {event.dataset="envoy.access"}
           url.domain:="vaultwarden.hirednoobs.com" url.path:~"^/admin"
           | copy source.ip as remote_ip
           | stats by (remote_ip) count() as requests

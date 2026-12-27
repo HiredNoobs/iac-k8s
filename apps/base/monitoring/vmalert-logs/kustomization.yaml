@@ -5,7 +5,10 @@ resources:
   - deployment.yaml
   - service.yaml
   - routes.yaml
-# One file per log source. Each group's interval is also the window its queries count over.
+# One file per log source. Rules are evaluated every 5 minutes, and an alert's query starts with the
+# window it counts over: _time:10m, so that a line stored up to 5 minutes late or a burst across two
+# evaluations still counts, or _time:1h for failed logins, to catch slow guessing. A query without
+# one only gets the time since the last evaluation.
 #
 # Detections are labelled severity, source (the log source), mitre_tactic and mitre_technique
 # (e.g. credential-access, T1110.001), and annotated summary, description and runbook (what to

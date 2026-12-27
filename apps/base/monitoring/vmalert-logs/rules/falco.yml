@@ -21,7 +21,7 @@ groups:
     rules:
       - alert: FalcoRuntimeAlert
         expr: >-
-          {event.dataset="falco.alert"} log.level:in("critical", "error", "warning")
+          _time:10m {event.dataset="falco.alert"} log.level:in("critical", "error", "warning")
           | copy rule.name as rule, log.level as level, threat.technique.id as technique,
           host.hostname as node, orchestrator.namespace as namespace,
           orchestrator.resource.name as pod
