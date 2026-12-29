@@ -683,7 +683,6 @@ rules:
   - leases
   resourceNames:
   - cert-manager-cainjector-leader-election
-  - cert-manager-cainjector-leader-election-core
   verbs:
   - get
   - update

@@ -29,8 +29,8 @@ env:
   ESO_VERSION: "2.15.0"
   ESO_CRDS_SHA256: "cbde8a1443d958c8a8c3fa76db1a72182440311ba0a3c40d2e07dcb5e78ce1f7"
   # renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io extractVersion=^v(?<version>.+)$
-  CERT_MANAGER_VERSION: "1.21.3"
-  CERT_MANAGER_CRDS_SHA256: "29810b2a84c8ee0731a79679ee1dfd7e93cd750eb0244542eec47fa8700f2749"
+  CERT_MANAGER_VERSION: "1.22.0"
+  CERT_MANAGER_CRDS_SHA256: "176cc64b25b0fe068bc2e5f474d29e0e2f11114d1cc9e313dd5e5035be48cf1c"
   # renovate: datasource=docker depName=docker.io/envoyproxy/gateway-helm extractVersion=^v(?<version>.+)$
   ENVOY_GATEWAY_VERSION: "1.10.1"
   ENVOY_GATEWAY_CRDS_SHA256: "c312f475e7662dc8cc2c29f2d3cf23f7711bec6432e20026b7ab62d697bd8757"
