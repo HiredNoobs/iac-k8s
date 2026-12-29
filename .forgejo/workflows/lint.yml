@@ -26,8 +26,8 @@ env:
   # The controllers' CRD bundles, same version as their HelmRelease (infrastructure/controllers),
   # looked up from the same chart so Renovate groups them.
   # renovate: datasource=helm depName=external-secrets registryUrl=https://charts.external-secrets.io
-  ESO_VERSION: "2.15.0"
-  ESO_CRDS_SHA256: "cbde8a1443d958c8a8c3fa76db1a72182440311ba0a3c40d2e07dcb5e78ce1f7"
+  ESO_VERSION: "3.0.0"
+  ESO_CRDS_SHA256: "006bc6feedb21c95b75e83f5548f9977d4db7f9537a50945c2d9ac429944697b"
   # renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io extractVersion=^v(?<version>.+)$
   CERT_MANAGER_VERSION: "1.22.0"
   CERT_MANAGER_CRDS_SHA256: "176cc64b25b0fe068bc2e5f474d29e0e2f11114d1cc9e313dd5e5035be48cf1c"
