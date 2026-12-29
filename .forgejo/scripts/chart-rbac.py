@@ -5,7 +5,8 @@
 # its values, hooks included, before any postRenderer), keeping the ClusterRoles, Roles and their
 # bindings. Lint fails when they differ from what's stored, so a change to what a controller is
 # granted (a chart upgrade, a values change) can't merge unseen, and a role replaced by a
-# postRenderer gets compared with upstream's new one.
+# postRenderer gets compared with upstream's new one. It prints the permissions each role gained (+)
+# and lost (-), then the files' diff, folded in the job's log.
 #
 # Regenerate after such a change and review the diff with it, from the repo's root, with helm and
 # kustomize at the versions lint.yml pins (tools-bin's context-setup installs them):
@@ -19,7 +20,7 @@ import difflib
 import json
 import subprocess
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import yaml
@@ -27,6 +28,7 @@ import yaml
 STORE = Path(".forgejo/chart-rbac")
 LINT = Path(".forgejo/workflows/lint.yml")
 RBAC = {"ClusterRole", "ClusterRoleBinding", "Role", "RoleBinding"}
+VERBS = ["get", "list", "watch", "create", "update", "patch", "delete", "deletecollection"]
 
 
 def chart_args(release: dict, sources: dict) -> list[str]:
@@ -81,6 +83,61 @@ def dump(docs: list[dict]) -> str:
     return yaml.safe_dump_all(docs, sort_keys=False, explicit_start=True)
 
 
+def permissions(role: dict) -> set[tuple[str, str, str, str]]:
+    """What a role grants, or whom a binding grants its role to: one (API group, resource, object
+    name, verb) each, the group and name empty when there's none."""
+    found = set()
+    for rule in role.get("rules") or []:
+        for verb in rule["verbs"]:
+            found |= {
+                (group, resource, name, verb)
+                for group in rule.get("apiGroups") or []
+                for resource in rule.get("resources") or []
+                for name in rule.get("resourceNames") or [""]
+            }
+            found |= {("", url, "", verb) for url in rule.get("nonResourceURLs") or []}
+    if "aggregationRule" in role:
+        found.add(("", "ClusterRoles matching " + json.dumps(role["aggregationRule"]), "", "included"))
+    for subject in role.get("subjects") or []:
+        who = f"{subject['kind']} {subject['namespace']}/" if "namespace" in subject else f"{subject['kind']} "
+        found.add(("", who + subject["name"], "", f"{role['roleRef']['kind']} {role['roleRef']['name']}"))
+    return found
+
+
+def lines(sign: str, found: set[tuple[str, str, str, str]]) -> list[str]:
+    """The permissions, a line for the resources with the same verbs."""
+    verbs = defaultdict(set)
+    for group, resource, name, verb in found:
+        verbs[group, resource, name].add(verb)
+    resources = defaultdict(list)
+    for (group, resource, name), allowed in sorted(verbs.items()):
+        ordered = sorted(allowed, key=lambda verb: (VERBS.index(verb) if verb in VERBS else len(VERBS), verb))
+        resources[group, name, ", ".join(ordered)].append(resource)
+    return [
+        f"    {sign} {allowed}: {', '.join(names)}{f' ({group})' if group else ''}{f' named {name}' if name else ''}"
+        for (group, name, allowed), names in resources.items()
+    ]
+
+
+def summary(stored: list[dict], expected: list[dict]) -> list[str]:
+    """What the rendered roles grant that the stored ones don't (+), and the reverse (-)."""
+    old, new = (
+        {f"{doc['kind']} {'/'.join(reversed(doc['metadata'].values()))}": doc for doc in docs}
+        for docs in (stored, expected)
+    )
+    found = []
+    for title in sorted(old | new):
+        if old.get(title) == new.get(title):
+            continue
+        before, after = permissions(old.get(title, {})), permissions(new.get(title, {}))
+        change = "New" if title not in old else "Gone" if title not in new else "Changed"
+        found.append(f"  {change}: {title}")
+        found += lines("+", after - before) + lines("-", before - after)
+        if before == after:
+            found.append("    the same permissions, written differently")
+    return found
+
+
 def main(args: list[str]) -> None:
     check = args[:1] == ["--check"]
     docs = [doc for build in args[check:] for doc in yaml.safe_load_all(open(build, encoding="utf-8")) if doc]
@@ -111,11 +168,14 @@ def main(args: list[str]) -> None:
         if stored == expected:
             continue
         failed = True
-        print(f"chart-rbac: {path} differs from the chart's roles, regenerate it and review:", file=sys.stderr)
-        sys.stderr.writelines(difflib.unified_diff(
-            dump(stored or []).splitlines(keepends=True), dump(expected or []).splitlines(keepends=True),
-            f"{path} (stored)", f"{path} (rendered)",
-        ))
+        diff = difflib.unified_diff(
+            dump(stored or []).splitlines(), dump(expected or []).splitlines(),
+            f"{path} (stored)", f"{path} (rendered)", lineterm="",
+        )
+        print(f"{path}: the chart's roles changed (+ added, - no longer there)", *summary(stored or [], expected or []),
+              "::group::Diff", *diff, "::endgroup::", "", sep="\n")
+    if failed:
+        print("If the changes are fine, regenerate the files (.forgejo/scripts/chart-rbac.py's header has the command).")
     sys.exit(failed)
 
 
