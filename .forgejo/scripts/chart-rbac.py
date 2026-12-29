@@ -172,8 +172,8 @@ def main(args: list[str]) -> None:
             dump(stored or []).splitlines(), dump(expected or []).splitlines(),
             f"{path} (stored)", f"{path} (rendered)", lineterm="",
         )
-        print(f"{path}: the chart's roles changed (+ added, - no longer there)", *summary(stored or [], expected or []),
-              "::group::Diff", *diff, "::endgroup::", "", sep="\n")
+        print("A chart's roles changed (+ added, - no longer there)", f"  File: {path}",
+              *summary(stored or [], expected or []), "::group::Diff", *diff, "::endgroup::", "", sep="\n")
     if failed:
         print("If the changes are fine, regenerate the files (.forgejo/scripts/chart-rbac.py's header has the command).")
     sys.exit(failed)
