@@ -20,7 +20,7 @@
   },
   "customManagers": [
     {
-      "description": "Versions with a `# renovate: datasource=... depName=...` comment on the line above (lint.yml)",
+      "description": "Versions with a `# renovate: datasource=... depName=...` comment on the line above (the workflows)",
       "customType": "regex",
       "managerFilePatterns": ["/^\\.forgejo/workflows/.+\\.ya?ml$/"],
       "matchStrings": [
@@ -102,11 +102,11 @@
     },
     {
       "matchPackageNames": ["helm/helm"],
-      "prBodyNotes": ["[tools-bin's PR](https://github.com/HiredNoobs/tools-bin/pulls?q=is%3Apr+helm%2Fhelm) bumps the CLI (`HELM_VERSION` in `context-setup`, for regenerating `.forgejo/chart-rbac/`): merge it with this one."]
+      "prBodyNotes": ["[tools-bin's PR](https://github.com/HiredNoobs/tools-bin/pulls?q=is%3Apr+helm%2Fhelm) bumps the CLI (`HELM_VERSION` in `context-setup`): merge it with this one."]
     },
     {
       "matchPackageNames": ["kubernetes-sigs/kustomize"],
-      "prBodyNotes": ["[tools-bin's PR](https://github.com/HiredNoobs/tools-bin/pulls?q=is%3Apr+kubernetes-sigs%2Fkustomize) bumps the CLI (`KUSTOMIZE_VERSION` in `context-setup`, for regenerating `.forgejo/chart-rbac/`): merge it with this one."]
+      "prBodyNotes": ["[tools-bin's PR](https://github.com/HiredNoobs/tools-bin/pulls?q=is%3Apr+kubernetes-sigs%2Fkustomize) bumps the CLI (`KUSTOMIZE_VERSION` in `context-setup`): merge it with this one."]
     },
     {
       "matchPackageNames": ["fluxcd/flux2"],

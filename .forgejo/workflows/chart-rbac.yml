@@ -1,0 +1,133 @@
+# Shows what the Helm charts' roles allow (.forgejo/scripts/chart-rbac.py): on a pull request that
+# changes them, a comment with what they gain and lose; after a merge, all of them, as the README
+# of the chart-rbac branch. It informs, it isn't a required check.
+name: Chart roles
+
+on:
+  pull_request:
+    paths:
+      - "**/release.yaml"
+      - "**/repository.yaml"
+      - ".forgejo/scripts/chart-rbac.py"
+      - ".forgejo/workflows/chart-rbac.yml"
+  push:
+    branches: [master]
+    paths:
+      - "**/release.yaml"
+      - "**/repository.yaml"
+      - ".forgejo/scripts/chart-rbac.py"
+      - ".forgejo/workflows/chart-rbac.yml"
+
+env:
+  # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/v(?<version>.+)$
+  KUSTOMIZE_VERSION: "5.8.3"
+  KUSTOMIZE_SHA256: "cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61"
+  # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
+  HELM_VERSION: "4.3.3"
+  HELM_SHA256: "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656"
+
+jobs:
+  roles:
+    runs-on: docker
+    env:
+      REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+    steps:
+      # Not actions/checkout: the runner clones actions anonymously, which REQUIRE_SIGNIN_VIEW refuses.
+      # The job token is sent as a header so it isn't saved in .git/config. A pull request is
+      # compared as it would merge, with master at /tmp/master.
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git init -q .
+          git -c http.extraHeader="Authorization: Basic $auth" \
+            fetch -q "$REPO_URL" "$HEAD" +refs/heads/master:refs/remotes/origin/master
+          git checkout -q "$HEAD"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git worktree add -q --detach /tmp/master origin/master
+            git -c user.name=chart-roles -c user.email=chart-roles@localhost merge -q --no-edit origin/master
+          fi
+
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3-yaml
+
+          curl -fsSLo /tmp/kustomize.tar.gz \
+            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          echo "${KUSTOMIZE_SHA256}  /tmp/kustomize.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/kustomize.tar.gz -C /usr/local/bin kustomize
+
+          curl -fsSLo /tmp/helm.tar.gz "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  /tmp/helm.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/helm.tar.gz -C /usr/local/bin --strip-components=1 linux-amd64/helm
+
+      - name: Build
+        shell: bash
+        run: |
+          build() {
+            for dir in $(python3 .forgejo/scripts/flux-paths.py); do kustomize build "$dir"; echo ---; done
+          }
+          build > /tmp/after.yaml
+          if [ -d /tmp/master ]; then
+            cd /tmp/master
+            build > /tmp/before.yaml
+          fi
+
+      # One comment per pull request, updated by later pushes. None when no role changes.
+      - name: Comment
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          API: ${{ github.api_url }}/repos/${{ github.repository }}/issues
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          export MARKER="<!-- chart-roles -->"
+          python3 .forgejo/scripts/chart-rbac.py changes /tmp/before.yaml /tmp/after.yaml > /tmp/changes.md
+          cat /tmp/changes.md
+          api() { curl -fsS -H "Authorization: token $TOKEN" -H "Content-Type: application/json" "$@"; }
+
+          id=$(api "$API/$PR/comments" | python3 -c '
+          import json, os, sys
+          print(next((c["id"] for c in json.load(sys.stdin) if c["body"].startswith(os.environ["MARKER"])), ""))')
+          if [ ! -s /tmp/changes.md ]; then
+            echo "No chart's roles change."
+            [ -n "$id" ] || exit 0
+            echo "The charts' roles don't change." > /tmp/changes.md
+          fi
+          { echo "$MARKER"; cat /tmp/changes.md; } |
+            python3 -c 'import json, sys; print(json.dumps({"body": sys.stdin.read()}))' > /tmp/comment.json
+          if [ -n "$id" ]; then
+            api -o /dev/null -X PATCH -d @/tmp/comment.json "$API/comments/$id"
+          else
+            api -o /dev/null -X POST -d @/tmp/comment.json "$API/$PR/comments"
+          fi
+
+      # The job token's pushes don't start workflows.
+      - name: Update the chart-rbac branch
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          python3 .forgejo/scripts/chart-rbac.py page /tmp/after.yaml > /tmp/page.md
+          auth="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+
+          git init -q /tmp/page
+          cd /tmp/page
+          if git -c http.extraHeader="$auth" ls-remote --exit-code "$REPO_URL" refs/heads/chart-rbac; then
+            git -c http.extraHeader="$auth" fetch -q --depth 1 "$REPO_URL" chart-rbac
+            git checkout -q FETCH_HEAD
+          fi
+          cp /tmp/page.md README.md
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "No role changed."
+            exit 0
+          fi
+          git -c user.name=chart-roles -c user.email=chart-roles@localhost \
+            commit -q -m "Roles as of $(git -C "$GITHUB_WORKSPACE" log -1 --format='%h %s')"
+          git -c http.extraHeader="$auth" push -q "$REPO_URL" HEAD:refs/heads/chart-rbac

@@ -30,8 +30,8 @@ groups:
           runbook: >-
             The lines: {kubernetes.namespace="{{ $labels.namespace }}"} ("is forbidden: User" or
             error.message:"is forbidden: User"). Grant it where the role comes from (the chart's
-            values, the release's postRenderer patch, or the manifest), regenerate
-            .forgejo/chart-rbac/ for a chart, and check with kubectl auth can-i --as=<user>.
+            values, the release's postRenderer patch, or the manifest), and check with kubectl
+            auth can-i --as=<user>.
             Trigger: kubectl -n vector run forbidden-test --restart=Never --image=alpine:3.24 --
             sh -c 'echo "secrets is forbidden: User \"system:serviceaccount:vector:test\" cannot
             list resource \"secrets\" in API group \"\" at the cluster scope"; sleep 60' (also
