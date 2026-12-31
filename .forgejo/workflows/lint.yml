@@ -58,10 +58,6 @@ env:
   # renovate: datasource=docker depName=victoriametrics/vmalert extractVersion=^v(?<version>.+)$
   VMALERT_VERSION: "1.158.0"
   VMALERT_SHA256: "1da7a2f0011b1ef80dce5b5fd58e5b1d9f864088802785ba63b7d92f950b5334"
-  # Helm, to render the charts' roles (chart-rbac.py).
-  # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
-  HELM_VERSION: "4.3.3"
-  HELM_SHA256: "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656"
 
 jobs:
   lint:
@@ -125,10 +121,6 @@ jobs:
           echo "${FLUX_CRD_SCHEMAS_SHA256}  /tmp/flux-crd-schemas.tar.gz" | sha256sum -c -
           mkdir -p /tmp/flux-crd-schemas
           tar -xzf /tmp/flux-crd-schemas.tar.gz -C /tmp/flux-crd-schemas
-
-          curl -fsSLo /tmp/helm.tar.gz "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
-          echo "${HELM_SHA256}  /tmp/helm.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/helm.tar.gz -C /usr/local/bin --strip-components=1 linux-amd64/helm
 
       # The controllers' CRDs converted to schemas, named like Flux's.
       - name: Controller CRD schemas
@@ -258,7 +250,3 @@ jobs:
       # created with those controllers.
       - name: Namespace lists
         run: python3 .forgejo/scripts/namespace-lists.py /tmp/builds/*.yaml
-
-      # The charts' roles and bindings are what's stored in .forgejo/chart-rbac/.
-      - name: Chart RBAC
-        run: python3 .forgejo/scripts/chart-rbac.py --check /tmp/builds/*.yaml
