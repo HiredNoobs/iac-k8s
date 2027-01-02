@@ -63,7 +63,7 @@ spec:
       terminationGracePeriodSeconds: 60
       initContainers:
         - name: init
-          image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+          image: redis:8.12.2@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71
           command: ["sh", "/usr/local/etc/redis/init.sh"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -98,7 +98,7 @@ spec:
               mountPath: /etc/redis-run
       containers:
         - name: redis
-          image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+          image: redis:8.12.2@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71
           command: ["redis-server", "/etc/redis-run/redis.conf"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -150,7 +150,7 @@ spec:
             - name: data
               mountPath: /data
         - name: sentinel
-          image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+          image: redis:8.12.2@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71
           command: ["redis-sentinel", "/etc/redis-run/sentinel.conf"]
           securityContext:
             allowPrivilegeEscalation: false
